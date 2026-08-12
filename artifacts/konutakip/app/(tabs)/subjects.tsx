@@ -1,4 +1,4 @@
-import { Feather, Ionicons } from "@expo/vector-icons";
+ { Feather, Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useCallback, useMemo, useState } from "react";
 import {
@@ -9,7 +9,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
+  TouchableOpaciimportty,
   View,
 } from "react-native";
 import Animated, {
@@ -533,6 +533,7 @@ function SubjectCard({
   // Measured from the real rendered content — the topics list is always mounted
   // (just clipped via animated height), so onLayout gives us its true height.
   const contentHeight = useSharedValue(0);
+  const measured = useSharedValue(false);
 
   const contentStyle = useAnimatedStyle(() => ({
     height: height.value,
@@ -545,23 +546,40 @@ function SubjectCard({
   const COLLAPSE_EASING = Easing.bezier(0.4, 0.0, 1.0, 1);
 
   function handleContentLayout(measuredHeight: number) {
+    if (!measuredHeight) return;
+
     contentHeight.value = measuredHeight;
+    measured.value = true;
+
     if (expanded) {
-      // Keep an already-expanded card in sync if content height changes
-      // (e.g. topics added/removed) without re-triggering the animation.
       height.value = measuredHeight;
     }
   }
 
   function toggle() {
-    if (expanded) {
-      height.value = withTiming(0, { duration: 220, easing: COLLAPSE_EASING });
-      opacity.value = withTiming(0, { duration: 160, easing: COLLAPSE_EASING });
+    const next = !expanded;
+
+    if (next && measured.value) {
+      height.value = withTiming(contentHeight.value, {
+        duration: 280,
+        easing: EXPAND_EASING,
+      });
+      opacity.value = withTiming(1, {
+        duration: 220,
+        easing: EXPAND_EASING,
+      });
     } else {
-      height.value = withTiming(contentHeight.value, { duration: 280, easing: EXPAND_EASING });
-      opacity.value = withTiming(1, { duration: 220, easing: EXPAND_EASING });
+      height.value = withTiming(0, {
+        duration: 220,
+        easing: COLLAPSE_EASING,
+      });
+      opacity.value = withTiming(0, {
+        duration: 160,
+        easing: COLLAPSE_EASING,
+      });
     }
-    setExpanded((e) => !e);
+
+    setExpanded(next);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }
 
@@ -599,7 +617,7 @@ function SubjectCard({
 
       <Animated.View style={contentStyle}>
         <View
-          style={[styles.topicsContainer, { borderTopColor: colors.border, position: "absolute", width: "100%" }]}
+          style={[styles.topicsContainer, { borderTopColor: colors.border }]}
           onLayout={(e) => handleContentLayout(e.nativeEvent.layout.height)}
         >
           {subject.topics.map((t) => (
