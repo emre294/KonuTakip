@@ -1,4 +1,4 @@
- { Feather, Ionicons } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useCallback, useMemo, useState } from "react";
 import {
@@ -9,7 +9,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpaciimportty,
+  TouchableOpacity,
   View,
 } from "react-native";
 import Animated, {
@@ -560,23 +560,11 @@ function SubjectCard({
     const next = !expanded;
 
     if (next && measured.value) {
-      height.value = withTiming(contentHeight.value, {
-        duration: 280,
-        easing: EXPAND_EASING,
-      });
-      opacity.value = withTiming(1, {
-        duration: 220,
-        easing: EXPAND_EASING,
-      });
+      height.value = withTiming(contentHeight.value, { duration: 280, easing: EXPAND_EASING });
+      opacity.value = withTiming(1, { duration: 220, easing: EXPAND_EASING });
     } else {
-      height.value = withTiming(0, {
-        duration: 220,
-        easing: COLLAPSE_EASING,
-      });
-      opacity.value = withTiming(0, {
-        duration: 160,
-        easing: COLLAPSE_EASING,
-      });
+      height.value = withTiming(0, { duration: 220, easing: COLLAPSE_EASING });
+      opacity.value = withTiming(0, { duration: 160, easing: COLLAPSE_EASING });
     }
 
     setExpanded(next);
