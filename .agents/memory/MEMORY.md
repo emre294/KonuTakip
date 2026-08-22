@@ -7,3 +7,4 @@
 - [KonuTakip Premium Feature Engine](konutakip-premium-engine.md) — Full registry+access engine; field names (title not name, enabled not active); grantPremium signature; activation checklist.
 - [KonuTakip Google Play Billing](konutakip-billing.md) — react-native-iap v15 infra; requestPurchase uses `request.google` not `android`; cast products via `as unknown as Record<string,unknown>`; needs nitro-modules peer dep.
 - [KonuTakip Android BuildConfig](konutakip-buildconfig.md) — generated Android requires explicit BuildConfig enablement via a persistent Expo config plugin.
+- [KonuTakip Expo Route Backups](konutakip-expo-route-backups.md) — Expo Router scans app files broadly; keep .bak.tsx files outside app/ or Metro can bundle stale routes and fail.

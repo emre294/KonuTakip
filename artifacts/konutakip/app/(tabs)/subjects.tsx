@@ -27,6 +27,10 @@ import { AYT_SUBJECTS_BY_FIELD, FIELD_LABELS, Subject, TYT_SUBJECTS } from "@/da
 import { useColors } from "@/hooks/useColors";
 
 import { getSubjectProgressUnits, getSubjectsProgressUnits } from "@/utils/progress/curriculumProgress";
+
+const EXPAND_EASING = Easing.bezier(0.0, 0.0, 0.2, 1);
+const COLLAPSE_EASING = Easing.bezier(0.4, 0.0, 1.0, 1);
+
 // ─── Reminder modal ────────────────────────────────────────────────────────────
 
 interface ReminderModalProps {
@@ -116,20 +120,20 @@ interface TopicRowProps {
   colors: ReturnType<typeof import("@/hooks/useColors").useColors>;
 }
 
-function TopicRow({
+const TopicRow = React.memo(function TopicRow({
   topicId, topicName, completed, solvedCount, hasReminder,
   onToggle, onSetSolved, onBellPress, colors,
 }: TopicRowProps) {
   const scale = useSharedValue(1);
   const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
-  function handlePress() {
+  const handlePress = useCallback(() => {
     scale.value = withTiming(0.96, { duration: 70 }, () => {
       scale.value = withTiming(1, { duration: 120 });
     });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onToggle();
-  }
+  }, [onToggle, scale]);
 
   return (
     <Animated.View style={animStyle}>
@@ -184,11 +188,12 @@ function TopicRow({
       </View>
     </Animated.View>
   );
-}
+});
 
 interface TopicWithSubtopicsProps {
   topicId: string;
   topicName: string;
+  subjectName: string;
   subtopics?: Array<{
     id: string;
     name: string;
@@ -197,21 +202,22 @@ interface TopicWithSubtopicsProps {
   solvedCount: number;
   hasReminder: boolean;
   subtopicCompletion: Record<string, boolean>;
-  onToggle: () => void;
+  onToggle: (topicId: string) => void;
   onToggleSubtopic: (
     topicId: string,
     subtopicId: string,
   ) => void;
-  onSetSolved: (count: number) => void;
-  onBellPress: () => void;
+  onSetSolved: (topicId: string, count: number) => void;
+  onBellPress: (topicId: string, topicName: string, subjectName: string) => void;
   colors: ReturnType<
     typeof import("@/hooks/useColors").useColors
   >;
 }
 
-function TopicWithSubtopics({
+const TopicWithSubtopics = React.memo(function TopicWithSubtopics({
   topicId,
   topicName,
+  subjectName,
   subtopics,
   completed,
   solvedCount,
@@ -230,22 +236,50 @@ function TopicWithSubtopics({
     Array.isArray(subtopics) &&
     subtopics.length > 0;
 
-  const completedCount =
-    subtopics?.filter(
-      (subtopic) =>
-        !!subtopicCompletion[subtopic.id],
-    ).length ?? 0;
+  const completedCount = useMemo(
+    () =>
+      subtopics?.filter((subtopic) => !!subtopicCompletion[subtopic.id])
+        .length ?? 0,
+    [subtopics, subtopicCompletion],
+  );
 
-  const percentage =
-    hasSubtopics
-      ? Math.round(
-          (completedCount /
-            subtopics!.length) *
-            100,
-        )
-      : completed
-        ? 100
-        : 0;
+  const percentage = useMemo(
+    () =>
+      hasSubtopics
+        ? Math.round((completedCount / subtopics!.length) * 100)
+        : completed
+          ? 100
+          : 0,
+    [completed, completedCount, hasSubtopics, subtopics],
+  );
+
+  const handleSubtopicToggle = useCallback(
+    (subtopicId: string) => {
+      onToggleSubtopic(topicId, subtopicId);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    },
+    [onToggleSubtopic, topicId],
+  );
+
+  const handleExpandToggle = useCallback(() => {
+    setExpanded((previous) => !previous);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, []);
+
+  const handleTopicToggle = useCallback(
+    () => onToggle(topicId),
+    [onToggle, topicId],
+  );
+
+  const handleSolvedChange = useCallback(
+    (count: number) => onSetSolved(topicId, count),
+    [onSetSolved, topicId],
+  );
+
+  const handleBellPress = useCallback(
+    () => onBellPress(topicId, topicName, subjectName),
+    [onBellPress, subjectName, topicId, topicName],
+  );
 
   return (
     <View>
@@ -255,9 +289,9 @@ function TopicWithSubtopics({
         completed={completed}
         solvedCount={solvedCount}
         hasReminder={hasReminder}
-        onToggle={onToggle}
-        onSetSolved={onSetSolved}
-        onBellPress={onBellPress}
+         onToggle={handleTopicToggle}
+         onSetSolved={handleSolvedChange}
+         onBellPress={handleBellPress}
         colors={colors}
       />
 
@@ -265,17 +299,7 @@ function TopicWithSubtopics({
         <>
           <TouchableOpacity
             activeOpacity={0.75}
-            onPress={() => {
-              setExpanded(
-                (previous) => !previous,
-              );
-
-              Haptics.impactAsync(
-                Haptics
-                  .ImpactFeedbackStyle
-                  .Light,
-              );
-            }}
+            onPress={handleExpandToggle}
             style={[
               styles.subtopicToggle,
               {
@@ -383,18 +407,7 @@ function TopicWithSubtopics({
                     <TouchableOpacity
                       key={subtopic.id}
                       activeOpacity={0.72}
-                      onPress={() => {
-                        onToggleSubtopic(
-                          topicId,
-                          subtopic.id,
-                        );
-
-                        Haptics.impactAsync(
-                          Haptics
-                            .ImpactFeedbackStyle
-                            .Light,
-                        );
-                      }}
+                      onPress={() => handleSubtopicToggle(subtopic.id)}
                       style={[
                         styles.subtopicRow,
                         index <
@@ -461,7 +474,7 @@ function TopicWithSubtopics({
       )}
     </View>
   );
-}
+});
 
 // ─── Subject card ──────────────────────────────────────────────────────────────
 
@@ -481,7 +494,7 @@ interface SubjectCardProps {
   colors: ReturnType<typeof import("@/hooks/useColors").useColors>;
 }
 
-function SubjectCard({
+const SubjectCard = React.memo(function SubjectCard({
   subject,
   topicCompletion,
   subtopicCompletion,
@@ -500,7 +513,7 @@ function SubjectCard({
   // subject was already completed (and counted) today, manually logging solved
   // questions here too may double-count the same questions across the two
   // independent counters (topicSolvedQuestions vs dailySolvedQuestions).
-  function handleSetSolved(topicId: string, count: number) {
+  const handleSetSolved = useCallback((topicId: string, count: number) => {
     if (count > 0 && hasCompletedSessionTodayForSubject(subject.id)) {
       Alert.alert(
         "Bilgi",
@@ -508,7 +521,7 @@ function SubjectCard({
       );
     }
     onSetSolved(topicId, count);
-  }
+  }, [hasCompletedSessionTodayForSubject, onSetSolved, subject.id, subject.name]);
 
   const subjectProgress =
     getSubjectProgressUnits(
@@ -541,11 +554,7 @@ function SubjectCard({
     overflow: "hidden",
   }));
 
-  // Easing curves: expand uses standard decelerate, collapse uses accelerate
-  const EXPAND_EASING = Easing.bezier(0.0, 0.0, 0.2, 1);
-  const COLLAPSE_EASING = Easing.bezier(0.4, 0.0, 1.0, 1);
-
-  function handleContentLayout(measuredHeight: number) {
+  const handleContentLayout = useCallback((measuredHeight: number) => {
     if (!measuredHeight) return;
 
     contentHeight.value = measuredHeight;
@@ -554,9 +563,9 @@ function SubjectCard({
     if (expanded) {
       height.value = measuredHeight;
     }
-  }
+  }, [contentHeight, expanded, height, measured]);
 
-  function toggle() {
+  const toggle = useCallback(() => {
     const next = !expanded;
 
     if (next && measured.value) {
@@ -569,7 +578,7 @@ function SubjectCard({
 
     setExpanded(next);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }
+  }, [COLLAPSE_EASING, EXPAND_EASING, contentHeight, expanded, height, measured, opacity]);
 
   return (
     <Animated.View entering={FadeInDown.duration(400)} style={[styles.subjectCard, { backgroundColor: colors.card }]}>
@@ -613,6 +622,7 @@ function SubjectCard({
               key={t.id}
               topicId={t.id}
               topicName={t.name}
+               subjectName={subject.name}
               subtopics={t.subtopics}
               completed={
                 !!topicCompletion[t.id]
@@ -627,25 +637,10 @@ function SubjectCard({
               subtopicCompletion={
                 subtopicCompletion
               }
-              onToggle={() =>
-                onToggle(t.id)
-              }
-              onToggleSubtopic={
-                onToggleSubtopic
-              }
-              onSetSolved={(count) =>
-                handleSetSolved(
-                  t.id,
-                  count,
-                )
-              }
-              onBellPress={() =>
-                onBellPress(
-                  t.id,
-                  t.name,
-                  subject.name,
-                )
-              }
+               onToggle={onToggle}
+              onToggleSubtopic={onToggleSubtopic}
+               onSetSolved={handleSetSolved}
+               onBellPress={onBellPress}
               colors={colors}
             />
           ))}
@@ -653,7 +648,7 @@ function SubjectCard({
       </Animated.View>
     </Animated.View>
   );
-}
+});
 
 // ─── Exam section ──────────────────────────────────────────────────────────────
 
