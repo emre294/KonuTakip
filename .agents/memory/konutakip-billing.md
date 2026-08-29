@@ -67,3 +67,10 @@ platform file, which prevented `initConnection`, product loading, and
 - Auto-reconnect: exponential backoff, max 5 attempts, 2s base delay.
 - Pending purchases: don't grant Premium; show info banner; listener re-fires when payment clears.
 - Acknowledgement: `finishTransaction` called immediately after verification — Google auto-refunds after 3 days if unacknowledged.
+
+## TypeScript tooling
+The Expo app's strict typecheck can include `react-native-iap` source, whose debug helper references the runtime `global` symbol without bringing Node globals into the app's type environment. Keep the type-only global declaration local to the Expo app rather than changing billing runtime code.
+
+**Why:** `skipLibCheck` does not suppress errors from package implementation files, while adding the full Node type package would expand the app's dependency surface for a single symbol.
+
+**How to apply:** If the same `Cannot find name 'global'` error returns after dependency restoration, check the app-level ambient declaration before changing IAP code or Expo versions.

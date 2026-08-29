@@ -214,6 +214,39 @@ interface TopicWithSubtopicsProps {
   >;
 }
 
+function areTopicWithSubtopicsPropsEqual(
+  previous: TopicWithSubtopicsProps,
+  next: TopicWithSubtopicsProps,
+): boolean {
+  if (
+    previous.topicId !== next.topicId ||
+    previous.topicName !== next.topicName ||
+    previous.subjectName !== next.subjectName ||
+    previous.completed !== next.completed ||
+    previous.solvedCount !== next.solvedCount ||
+    previous.hasReminder !== next.hasReminder ||
+    previous.subtopics !== next.subtopics ||
+    previous.onToggle !== next.onToggle ||
+    previous.onToggleSubtopic !== next.onToggleSubtopic ||
+    previous.onSetSolved !== next.onSetSolved ||
+    previous.onBellPress !== next.onBellPress ||
+    previous.colors !== next.colors
+  ) {
+    return false;
+  }
+
+  for (const subtopic of previous.subtopics ?? []) {
+    if (
+      !!previous.subtopicCompletion[subtopic.id] !==
+      !!next.subtopicCompletion[subtopic.id]
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 const TopicWithSubtopics = React.memo(function TopicWithSubtopics({
   topicId,
   topicName,
@@ -474,7 +507,7 @@ const TopicWithSubtopics = React.memo(function TopicWithSubtopics({
       )}
     </View>
   );
-});
+}, areTopicWithSubtopicsPropsEqual);
 
 // ─── Subject card ──────────────────────────────────────────────────────────────
 
@@ -491,7 +524,50 @@ interface SubjectCardProps {
   ) => void;
   onSetSolved: (topicId: string, count: number) => void;
   onBellPress: (topicId: string, topicName: string, subjectName: string) => void;
+  hasCompletedSessionTodayForSubject: (subjectId: string) => boolean;
   colors: ReturnType<typeof import("@/hooks/useColors").useColors>;
+}
+
+function areSubjectCardPropsEqual(
+  previous: SubjectCardProps,
+  next: SubjectCardProps,
+): boolean {
+  if (
+    previous.subject !== next.subject ||
+    previous.onToggle !== next.onToggle ||
+    previous.onToggleSubtopic !== next.onToggleSubtopic ||
+    previous.onSetSolved !== next.onSetSolved ||
+    previous.onBellPress !== next.onBellPress ||
+    previous.hasCompletedSessionTodayForSubject !==
+      next.hasCompletedSessionTodayForSubject ||
+    previous.colors !== next.colors
+  ) {
+    return false;
+  }
+
+  for (const topic of previous.subject.topics) {
+    if (
+      !!previous.topicCompletion[topic.id] !==
+        !!next.topicCompletion[topic.id] ||
+      (previous.topicSolvedQuestions[topic.id] ?? 0) !==
+        (next.topicSolvedQuestions[topic.id] ?? 0) ||
+      !!previous.topicReminders[topic.id] !==
+        !!next.topicReminders[topic.id]
+    ) {
+      return false;
+    }
+
+    for (const subtopic of topic.subtopics ?? []) {
+      if (
+        !!previous.subtopicCompletion[subtopic.id] !==
+        !!next.subtopicCompletion[subtopic.id]
+      ) {
+        return false;
+      }
+    }
+  }
+
+  return true;
 }
 
 const SubjectCard = React.memo(function SubjectCard({
@@ -504,10 +580,13 @@ const SubjectCard = React.memo(function SubjectCard({
   onToggleSubtopic,
   onSetSolved,
   onBellPress,
+  hasCompletedSessionTodayForSubject,
   colors,
 }: SubjectCardProps) {
-  const { hasCompletedSessionTodayForSubject } = useApp();
   const [expanded, setExpanded] = useState(false);
+  // Keep collapsed cards light on first mount. Once opened, their content
+  // remains mounted so the existing expand/collapse animation is preserved.
+  const [hasBeenExpanded, setHasBeenExpanded] = useState(false);
 
   // Informational, non-blocking warning: if a Daily Study Plan session for this
   // subject was already completed (and counted) today, manually logging solved
@@ -523,12 +602,15 @@ const SubjectCard = React.memo(function SubjectCard({
     onSetSolved(topicId, count);
   }, [hasCompletedSessionTodayForSubject, onSetSolved, subject.id, subject.name]);
 
-  const subjectProgress =
-    getSubjectProgressUnits(
-      subject,
-      topicCompletion,
-      subtopicCompletion,
-    );
+  const subjectProgress = useMemo(
+    () =>
+      getSubjectProgressUnits(
+        subject,
+        topicCompletion,
+        subtopicCompletion,
+      ),
+    [subject, topicCompletion, subtopicCompletion],
+  );
 
   const completed =
     subjectProgress.completed;
@@ -561,16 +643,33 @@ const SubjectCard = React.memo(function SubjectCard({
     measured.value = true;
 
     if (expanded) {
-      height.value = measuredHeight;
+      height.value = withTiming(measuredHeight, {
+        duration: 280,
+        easing: EXPAND_EASING,
+      });
+      opacity.value = withTiming(1, {
+        duration: 220,
+        easing: EXPAND_EASING,
+      });
     }
   }, [contentHeight, expanded, height, measured]);
 
   const toggle = useCallback(() => {
     const next = !expanded;
 
+    if (next) {
+      setHasBeenExpanded(true);
+    }
+
     if (next && measured.value) {
-      height.value = withTiming(contentHeight.value, { duration: 280, easing: EXPAND_EASING });
-      opacity.value = withTiming(1, { duration: 220, easing: EXPAND_EASING });
+      height.value = withTiming(contentHeight.value, {
+        duration: 280,
+        easing: EXPAND_EASING,
+      });
+      opacity.value = withTiming(1, {
+        duration: 220,
+        easing: EXPAND_EASING,
+      });
     } else {
       height.value = withTiming(0, { duration: 220, easing: COLLAPSE_EASING });
       opacity.value = withTiming(0, { duration: 160, easing: COLLAPSE_EASING });
@@ -612,43 +711,36 @@ const SubjectCard = React.memo(function SubjectCard({
         <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={colors.mutedForeground} />
       </TouchableOpacity>
 
-      <Animated.View style={contentStyle}>
-        <View
-          style={[styles.topicsContainer, { borderTopColor: colors.border }]}
-          onLayout={(e) => handleContentLayout(e.nativeEvent.layout.height)}
-        >
-          {subject.topics.map((t) => (
-            <TopicWithSubtopics
-              key={t.id}
-              topicId={t.id}
-              topicName={t.name}
-               subjectName={subject.name}
-              subtopics={t.subtopics}
-              completed={
-                !!topicCompletion[t.id]
-              }
-              solvedCount={
-                topicSolvedQuestions[t.id] ??
-                0
-              }
-              hasReminder={
-                !!topicReminders[t.id]
-              }
-              subtopicCompletion={
-                subtopicCompletion
-              }
-               onToggle={onToggle}
-              onToggleSubtopic={onToggleSubtopic}
-               onSetSolved={handleSetSolved}
-               onBellPress={onBellPress}
-              colors={colors}
-            />
-          ))}
-        </View>
-      </Animated.View>
+      {hasBeenExpanded && (
+        <Animated.View style={contentStyle}>
+          <View
+            style={[styles.topicsContainer, { borderTopColor: colors.border }]}
+            onLayout={(e) => handleContentLayout(e.nativeEvent.layout.height)}
+          >
+            {subject.topics.map((t) => (
+              <TopicWithSubtopics
+                key={t.id}
+                topicId={t.id}
+                topicName={t.name}
+                subjectName={subject.name}
+                subtopics={t.subtopics}
+                completed={!!topicCompletion[t.id]}
+                solvedCount={topicSolvedQuestions[t.id] ?? 0}
+                hasReminder={!!topicReminders[t.id]}
+                subtopicCompletion={subtopicCompletion}
+                onToggle={onToggle}
+                onToggleSubtopic={onToggleSubtopic}
+                onSetSolved={handleSetSolved}
+                onBellPress={onBellPress}
+                colors={colors}
+              />
+            ))}
+          </View>
+        </Animated.View>
+      )}
     </Animated.View>
   );
-});
+}, areSubjectCardPropsEqual);
 
 // ─── Exam section ──────────────────────────────────────────────────────────────
 
@@ -666,6 +758,7 @@ interface ExamSectionProps {
   ) => void;
   onSetSolved: (topicId: string, count: number) => void;
   onBellPress: (topicId: string, topicName: string, subjectName: string) => void;
+  hasCompletedSessionTodayForSubject: (subjectId: string) => boolean;
   accentColor: string;
   colors: ReturnType<typeof import("@/hooks/useColors").useColors>;
 }
@@ -681,16 +774,20 @@ function ExamSection({
   onToggleSubtopic,
   onSetSolved,
   onBellPress,
+  hasCompletedSessionTodayForSubject,
   accentColor,
   colors,
 }: ExamSectionProps) {
   const [open, setOpen] = useState(true);
-  const examProgress =
-    getSubjectsProgressUnits(
-      subjects,
-      topicCompletion,
-      subtopicCompletion,
-    );
+  const examProgress = useMemo(
+    () =>
+      getSubjectsProgressUnits(
+        subjects,
+        topicCompletion,
+        subtopicCompletion,
+      ),
+    [subjects, topicCompletion, subtopicCompletion],
+  );
 
   const done =
     examProgress.completed;
@@ -741,6 +838,9 @@ function ExamSection({
               onToggleSubtopic={onToggleSubtopic}
               onSetSolved={onSetSolved}
               onBellPress={onBellPress}
+              hasCompletedSessionTodayForSubject={
+                hasCompletedSessionTodayForSubject
+              }
               colors={colors}
             />
           ))}
@@ -764,6 +864,7 @@ export default function SubjectsScreen() {
     topicSolvedQuestions,
     setTopicSolvedQuestion,
     topicReminders,
+    hasCompletedSessionTodayForSubject,
     setTopicReminder,
     removeTopicReminder,
   } = useApp();
@@ -820,6 +921,9 @@ export default function SubjectsScreen() {
           onToggleSubtopic={toggleSubtopic}
           onSetSolved={setTopicSolvedQuestion}
           onBellPress={handleBellPress}
+          hasCompletedSessionTodayForSubject={
+            hasCompletedSessionTodayForSubject
+          }
           accentColor="#2563EB"
           colors={colors}
         />
@@ -835,6 +939,9 @@ export default function SubjectsScreen() {
           onToggleSubtopic={toggleSubtopic}
           onSetSolved={setTopicSolvedQuestion}
           onBellPress={handleBellPress}
+          hasCompletedSessionTodayForSubject={
+            hasCompletedSessionTodayForSubject
+          }
           accentColor="#7C3AED"
           colors={colors}
         />
