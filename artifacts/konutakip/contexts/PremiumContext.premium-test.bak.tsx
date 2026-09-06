@@ -1,4 +1,4 @@
-﻿/**
+/**
  * PremiumContext â€” React interface over PremiumManager.
  *
  * Provides the rest of the app with reactive premium state so that
@@ -65,7 +65,7 @@ const PremiumContext = createContext<PremiumContextValue | null>(null);
 // â”€â”€â”€ Provider â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export function PremiumProvider({ children }: { children: React.ReactNode }) {
-  const [isPremium, setIsPremium] = useState(false);
+  const [isPremium, setIsPremium] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
 
   // Load persisted status once on mount
@@ -124,6 +124,7 @@ export function usePremium(): PremiumContextValue {
   if (!ctx) throw new Error("usePremium must be used within PremiumProvider");
   return ctx;
 }
+
 
 
 

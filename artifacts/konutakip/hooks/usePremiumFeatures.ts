@@ -1,5 +1,5 @@
 /**
- * usePremiumFeatures — aggregated hook for the full feature catalogue.
+ * usePremiumFeatures â€” aggregated hook for the full feature catalogue.
  *
  * Returns the complete feature list split into three buckets based on
  * the current user's premium status and each feature's access rules.
@@ -18,7 +18,7 @@ import {
   type PremiumFeatureDescriptor,
 } from "@/utils/premium/FeatureRegistry";
 
-// ─── Return shape ─────────────────────────────────────────────────────────────
+// â”€â”€â”€ Return shape â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export interface UsePremiumFeaturesResult {
   /**
@@ -38,7 +38,7 @@ export interface UsePremiumFeaturesResult {
    */
   comingSoonFeatures: PremiumFeatureDescriptor[];
 
-  // ── Counts ──────────────────────────────────────────────────────────────────
+  // â”€â”€ Counts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   /** Total number of features in the registry. */
   featureCount: number;
   /** Number of features that require a Premium subscription. */
@@ -46,14 +46,14 @@ export interface UsePremiumFeaturesResult {
   /** Number of features that are available without Premium. */
   freeCount: number;
 
-  // ── Loading ─────────────────────────────────────────────────────────────────
+  // â”€â”€ Loading â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   /** True while premium status is being loaded from AsyncStorage. */
   isLoading: boolean;
   /** True if the current user has an active Premium subscription. */
   isPremium: boolean;
 }
 
-// ─── Hook ─────────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Hook â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export function usePremiumFeatures(): UsePremiumFeaturesResult {
   const { isPremium, isLoading } = usePremium();
@@ -90,3 +90,4 @@ export function usePremiumFeatures(): UsePremiumFeaturesResult {
     };
   }, [isPremium, isLoading]);
 }
+

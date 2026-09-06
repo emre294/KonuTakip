@@ -1,4 +1,4 @@
-﻿/**
+/**
  * PremiumGate — wraps any screen or component that requires Premium access.
  */
 
@@ -266,3 +266,4 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 });
+

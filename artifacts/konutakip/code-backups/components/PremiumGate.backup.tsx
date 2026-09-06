@@ -1,13 +1,13 @@
 /**
- * PremiumGate — wraps any screen or component that requires Premium access.
+ * PremiumGate â€” wraps any screen or component that requires Premium access.
  *
  * Behaviour:
- *   • Premium user  → renders {children} unchanged.
- *   • Free user     → renders a clean "locked" UI explaining what Premium
+ *   â€¢ Premium user  â†’ renders {children} unchanged.
+ *   â€¢ Free user     â†’ renders a clean "locked" UI explaining what Premium
  *                     unlocks and offering a direct path to /premium.
  *
  * Usage:
- *   <PremiumGate featureId={PremiumFeature.AI_TEACHER} featureName="AI Öğretmen">
+ *   <PremiumGate featureId={PremiumFeature.AI_TEACHER} featureName="AI Ã–ÄŸretmen">
  *     <MyPremiumFeatureScreen />
  *   </PremiumGate>
  */
@@ -32,7 +32,7 @@ import { PREMIUM_COLOR } from "@/components/PremiumBadge";
 import type { PremiumFeatureId } from "@/utils/premium";
 import { FEATURE_REGISTRY_MAP } from "@/utils/premium/FeatureRegistry";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 interface PremiumGateProps {
   /** Children rendered when the user IS on Premium. */
@@ -56,7 +56,7 @@ interface PremiumGateProps {
   lockedContainerStyle?: ViewStyle;
 }
 
-// ─── Locked UI ────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Locked UI â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function LockedView({
   featureName,
@@ -81,13 +81,13 @@ function LockedView({
       {/* Lock icon */}
       <Animated.View entering={FadeIn.duration(400)} style={styles.iconWrap}>
         <View style={[styles.iconCircle, { backgroundColor: PREMIUM_COLOR + "18" }]}>
-          <Text style={styles.lockEmoji}>★</Text>
+          <Text style={styles.lockEmoji}>â˜…</Text>
         </View>
       </Animated.View>
 
       {/* Heading */}
       <Animated.View entering={FadeInDown.delay(80).duration(400)} style={styles.textBlock}>
-        <Text style={[styles.premiumLabel, { color: PREMIUM_COLOR }]}>Premium Özellik</Text>
+        <Text style={[styles.premiumLabel, { color: PREMIUM_COLOR }]}>Premium Ã–zellik</Text>
         <Text style={[styles.featureName, { color: colors.foreground }]}>
           {featureName}
         </Text>
@@ -109,7 +109,7 @@ function LockedView({
           <View style={styles.infoRow}>
             <Feather name="lock" size={15} color={PREMIUM_COLOR} style={styles.infoIcon} />
             <Text style={[styles.infoText, { color: colors.mutedForeground }]}>
-              Bu özellik Premium üyelik gerektirir.
+              Bu Ã¶zellik Premium Ã¼yelik gerektirir.
             </Text>
           </View>
         </View>
@@ -122,14 +122,14 @@ function LockedView({
           activeOpacity={0.85}
           onPress={() => router.push("/premium")}
         >
-          <Text style={styles.upgradeBtnText}>★  Premium'a Geç</Text>
+          <Text style={styles.upgradeBtnText}>â˜…  Premium'a GeÃ§</Text>
         </TouchableOpacity>
       </Animated.View>
     </View>
   );
 }
 
-// ─── Gate ─────────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Gate â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export function PremiumGate({
   children,
@@ -146,7 +146,7 @@ export function PremiumGate({
 
   // Resolve name and description from registry when featureId is provided
   const registryEntry = featureId ? FEATURE_REGISTRY_MAP.get(featureId) : undefined;
-  const resolvedName = featureName ?? registryEntry?.title ?? "Premium Özellik";
+  const resolvedName = featureName ?? registryEntry?.title ?? "Premium Ã–zellik";
   const resolvedDesc = featureDescription ?? registryEntry?.description;
 
   return (
@@ -158,7 +158,7 @@ export function PremiumGate({
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Styles â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const styles = StyleSheet.create({
   lockedRoot: {
@@ -257,3 +257,4 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 });
+

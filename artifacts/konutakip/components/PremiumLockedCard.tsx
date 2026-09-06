@@ -1,5 +1,5 @@
 /**
- * PremiumLockedCard — inline locked-feature card.
+ * PremiumLockedCard â€” inline locked-feature card.
  *
  * Use this when you want to show a locked state inside a list or grid,
  * rather than the full-screen PremiumGate overlay.
@@ -13,7 +13,7 @@
  *   />
  *
  *   // Or with explicit strings (no registry lookup needed):
- *   <PremiumLockedCard title="AI Öğretmen" description="..." />
+ *   <PremiumLockedCard title="AI Ã–ÄŸretmen" description="..." />
  */
 
 import { Feather } from "@expo/vector-icons";
@@ -31,7 +31,7 @@ import {
 import { usePremium } from "@/contexts/PremiumContext";
 import type { PremiumFeatureId } from "@/utils/premium";
 
-// ─── Props ────────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Props â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 interface PremiumLockedCardProps {
   /**
@@ -53,7 +53,7 @@ interface PremiumLockedCardProps {
   showUpgradeButton?: boolean;
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export function PremiumLockedCard({
   featureId,
@@ -72,11 +72,11 @@ export function PremiumLockedCard({
     ? FEATURE_REGISTRY_MAP.get(featureId)
     : undefined;
 
-  const resolvedTitle = title ?? entry?.title ?? "Premium Özellik";
+  const resolvedTitle = title ?? entry?.title ?? "Premium Ã–zellik";
   const resolvedDesc =
     description ??
     (featureId ? (getLockedReason(featureId, isPremium) ?? undefined) : undefined) ??
-    "Bu özellik Premium üyelik gerektirir.";
+    "Bu Ã¶zellik Premium Ã¼yelik gerektirir.";
   const resolvedIcon = icon ?? entry?.icon ?? "lock";
 
   function handleUpgrade() {
@@ -126,14 +126,14 @@ export function PremiumLockedCard({
           onPress={handleUpgrade}
         >
           <Feather name="star" size={14} color="#fff" style={styles.upgradeBtnIcon} />
-          <Text style={styles.upgradeBtnText}>Premium'a Geç</Text>
+          <Text style={styles.upgradeBtnText}>Premium'a GeÃ§</Text>
         </TouchableOpacity>
       )}
     </View>
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Styles â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const styles = StyleSheet.create({
   card: {
@@ -213,3 +213,4 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 });
+

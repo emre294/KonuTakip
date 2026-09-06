@@ -54,7 +54,7 @@ function Section({ title, children, colors }: { title: string; children: React.R
 }
 
 const THEME_OPTIONS: { value: ThemePreference; label: string; icon: string }[] = [
-  { value: "light", label: "Açık Mod", icon: "sun" },
+  { value: "light", label: "AÃ§Ä±k Mod", icon: "sun" },
   { value: "dark",  label: "Koyu Mod", icon: "moon" },
   { value: "system", label: "Sistem", icon: "smartphone" },
 ];
@@ -118,14 +118,14 @@ export default function SettingsScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.profileName}>{profile.name}</Text>
-              <Text style={styles.profileMeta}>{profile.grade === "12" ? "12. Sınıf" : "Mezun"} • {fieldLabel}</Text>
-              <Text style={styles.profileTarget} numberOfLines={1}>{profile.targetUniversity} — {profile.targetDepartment}</Text>
+              <Text style={styles.profileMeta}>{profile.grade === "12" ? "12. SÄ±nÄ±f" : "Mezun"} â€¢ {fieldLabel}</Text>
+              <Text style={styles.profileTarget} numberOfLines={1}>{profile.targetUniversity} â€” {profile.targetDepartment}</Text>
             </View>
           </View>
         </Animated.View>
       )}
 
-      {/* ── Premium card ──────────────────────────────────────────────────── */}
+      {/* â”€â”€ Premium card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {false && (
 <Animated.View entering={FadeInDown.delay(100).duration(500)}>
         <TouchableOpacity
@@ -137,21 +137,21 @@ export default function SettingsScreen() {
           ]}
         >
           <View style={styles.premiumCardLeft}>
-            <Text style={styles.premiumCardStar} numberOfLines={1}>★</Text>
+            <Text style={styles.premiumCardStar} numberOfLines={1}>â˜…</Text>
             <View style={styles.premiumCardTextWrap}>
               <Text style={styles.premiumCardTitle}>
-                {isPremium ? "Premium Üye" : "KonuTakip Premium"}
+                {isPremium ? "Premium Ãœye" : "KonuTakip Premium"}
               </Text>
               <Text style={styles.premiumCardSub}>
                 {isPremium
-                  ? "AI özellikleri ve gelişmiş analitik aktif"
-                  : "AI özellikleri ve çok daha fazlası"}
+                  ? "AI Ã¶zellikleri ve geliÅŸmiÅŸ analitik aktif"
+                  : "AI Ã¶zellikleri ve Ã§ok daha fazlasÄ±"}
               </Text>
             </View>
           </View>
           {!isPremium && (
             <View style={styles.premiumCardBadge}>
-              <Text style={styles.premiumCardBadgeText}>Keşfet</Text>
+              <Text style={styles.premiumCardBadgeText}>KeÅŸfet</Text>
             </View>
           )}
           {isPremium && (
@@ -163,31 +163,31 @@ export default function SettingsScreen() {
 
       <Animated.View entering={FadeInDown.delay(120).duration(500)}>
         <Section title="HEDEFLER" colors={colors}>
-          <SettingRow icon="target" label="Hedef Üniversite" value={profile?.targetUniversity ?? "-"} colors={colors} />
-          <SettingRow icon="book-open" label="Hedef Bölüm" value={profile?.targetDepartment ?? "-"} colors={colors} />
+          <SettingRow icon="target" label="Hedef Ãœniversite" value={profile?.targetUniversity ?? "-"} colors={colors} />
+          <SettingRow icon="book-open" label="Hedef BÃ¶lÃ¼m" value={profile?.targetDepartment ?? "-"} colors={colors} />
           <SettingRow icon="trending-up" label="TYT Hedef Puan" value={`${profile?.tytTargetScore ?? "-"}`} colors={colors} />
           <SettingRow icon="trending-up" label="AYT Hedef Puan" value={`${profile?.aytTargetScore ?? "-"}`} colors={colors} />
-          <SettingRow icon="layers" label="Çalışma Alanı" value={fieldLabel} colors={colors}
+          <SettingRow icon="layers" label="Ã‡alÄ±ÅŸma AlanÄ±" value={fieldLabel} colors={colors}
 />
 
         </Section>
       </Animated.View>
 
       <Animated.View entering={FadeInDown.delay(160).duration(500)}>
-        <Section title="ANALİTİK" colors={colors}>
-          <SettingRow icon="bar-chart-2" label="İstatistikler" onPress={() => router.push("/statistics")} colors={colors} />
+        <Section title="ANALÄ°TÄ°K" colors={colors}>
+          <SettingRow icon="bar-chart-2" label="Ä°statistikler" onPress={() => router.push("/statistics")} colors={colors} />
           <SettingRow icon="clipboard" label="Deneme Takibi" value={`${mockExamResults.length} deneme`} onPress={() => router.push("/mock-exams")} colors={colors} />
           <SettingRow icon="trending-up" label="Deneme Analizi" onPress={() => router.push("/exam-analytics")} colors={colors} />
-          <SettingRow icon="award" label="Başarılar" value={`${unlockedCount}/${achievements.length}`} onPress={() => router.push("/achievements")} colors={colors} />
+          <SettingRow icon="award" label="BaÅŸarÄ±lar" value={`${unlockedCount}/${achievements.length}`} onPress={() => router.push("/achievements")} colors={colors} />
           {false && (
-<SettingRow icon="zap" label="AI Çalışma Koçu" onPress={() => router.push("/ai-coach")} colors={colors}
+<SettingRow icon="zap" label="AI Ã‡alÄ±ÅŸma KoÃ§u" onPress={() => router.push("/ai-coach")} colors={colors}
 />
 )}
 
           {false && (
 <SettingRow
             icon="book-open"
-            label="AI Öğretmen"
+            label="AI Ã–ÄŸretmen"
             onPress={() => router.push("/ai-teacher")}
             colors={colors}
             last
@@ -198,7 +198,7 @@ export default function SettingsScreen() {
 
       <Animated.View entering={FadeInDown.delay(200).duration(500)}>
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>GÖRÜNÜM</Text>
+          <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>GÃ–RÃœNÃœM</Text>
           <View style={[styles.sectionCard, { backgroundColor: colors.card, padding: 14 }]}>
             <View style={styles.themeHeaderRow}>
               <View style={[styles.iconWrap, { backgroundColor: colors.secondary }]}>
@@ -213,7 +213,7 @@ export default function SettingsScreen() {
 
       <Animated.View entering={FadeInDown.delay(240).duration(500)}>
         <Section title="YARDIM" colors={colors}>
-          <SettingRow icon="help-circle" label="Sık Sorulan Sorular" onPress={() => router.push("/faq")} colors={colors}
+          <SettingRow icon="help-circle" label="SÄ±k Sorulan Sorular" onPress={() => router.push("/faq")} colors={colors}
 />
 
         </Section>
@@ -231,7 +231,7 @@ export default function SettingsScreen() {
           </View>
           <View style={[styles.statBox, { backgroundColor: colors.card }]}>
             <Text style={[styles.statValue, { color: colors.success }]}>{unlockedCount}</Text>
-            <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Başarı</Text>
+            <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>BaÅŸarÄ±</Text>
           </View>
           <View style={[styles.statBox, { backgroundColor: colors.card }]}>
             <Text style={[styles.statValue, { color: "#7C3AED" }]}>{mockExamResults.length}</Text>
@@ -300,4 +300,5 @@ const styles = StyleSheet.create({
   statValue: { fontSize: 22, fontFamily: "Inter_700Bold" },
   statLabel: { fontSize: 10, fontFamily: "Inter_500Medium" },
 });
+
 

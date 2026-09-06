@@ -1,9 +1,8 @@
-import { Feather, Ionicons } from "@expo/vector-icons";
+﻿import { Feather, Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect } from "react";
 import {
-  Dimensions,
   Platform,
   ScrollView,
   StyleSheet,
@@ -18,7 +17,6 @@ import Animated, {
   useSharedValue,
   withRepeat,
   withSequence,
-  withSpring,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,7 +29,7 @@ const ICON_MAP: Record<string, string> = {
   zap: "flash-outline",
   book: "book-outline",
   award: "ribbon-outline",
-  target: "target-outline",
+  target: "disc-outline",
   crown: "trophy-outline",
   calendar: "calendar-outline",
   "help-circle": "help-circle-outline",
@@ -58,7 +56,7 @@ function AchievementCard({ achievement, colors }: {
   }));
 
   return (
-    <Animated.View entering={FadeInDown.duration(400)} style={glowStyle}>
+    <Animated.View style={glowStyle}>
       <View style={[
         styles.achCard,
         { backgroundColor: colors.card, borderColor: achievement.unlocked ? colors.warning : colors.border, borderWidth: achievement.unlocked ? 1.5 : 1 },
@@ -100,7 +98,7 @@ export default function AchievementsScreen() {
   const { achievements } = useApp();
 
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
-  const pct = Math.round((unlockedCount / achievements.length) * 100);
+  const pct = achievements.length > 0 ? Math.round((unlockedCount / achievements.length) * 100) : 0;
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
   const botPad = insets.bottom + (Platform.OS === "web" ? 34 : 0) + 24;
@@ -143,6 +141,7 @@ export default function AchievementsScreen() {
 
       <View style={styles.list}>
         {achievements
+          .slice()
           .sort((a, b) => (b.unlocked ? 1 : 0) - (a.unlocked ? 1 : 0))
           .map((a) => (
             <AchievementCard key={a.id} achievement={a} colors={colors} />
