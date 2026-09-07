@@ -1,4 +1,4 @@
-import { Feather, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+﻿import { Feather, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import React, { useMemo, useState, useEffect } from "react";
@@ -28,7 +28,7 @@ export default function HomeScreen() {
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
   const botPad = insets.bottom + (Platform.OS === "web" ? 34 : 0) + 90;
 
-  // ⏱️ Canlı Sınav Geri Sayımı (2027 YKS)
+  // â±ï¸ CanlÄ± SÄ±nav Geri SayÄ±mÄ± (2027 YKS)
   const targetDate = useMemo(() => new Date(2027, 5, 20, 10, 0, 0), []);
   const [timeLeft, setTimeLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
 
@@ -54,7 +54,7 @@ export default function HomeScreen() {
     return () => clearInterval(interval);
   }, [targetDate]);
 
-  // 📅 Tüm Program Seanslarını Derleme ve Saate Göre Sıralama
+  // ðŸ“… TÃ¼m Program SeanslarÄ±nÄ± Derleme ve Saate GÃ¶re SÄ±ralama
   const sortedSessionsList = useMemo(() => {
     let list: any[] = [];
 
@@ -121,14 +121,14 @@ export default function HomeScreen() {
         contentContainerStyle={{ paddingTop: topPad + 16, paddingBottom: botPad, paddingHorizontal: 20 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* 👋 Karşılama Başlığı */}
+        {/* ðŸ‘‹ KarÅŸÄ±lama BaÅŸlÄ±ÄŸÄ± */}
         <View style={styles.headerRow}>
           <View style={{ flex: 1, paddingRight: 8 }}>
             <Text style={[styles.greeting, { color: colors.foreground }]} numberOfLines={1}>
-              Hoş geldin{profile?.name ? `, ${profile.name}` : ""} 👋
+              HoÅŸ geldin{profile?.name ? `, ${profile.name}` : ""} ðŸ‘‹
             </Text>
             <Text style={[styles.subtitle, { color: colors.mutedForeground }]} numberOfLines={1}>
-              Bugün hedeflerine bir adım daha yaklaş!
+              BugÃ¼n hedeflerine bir adÄ±m daha yaklaÅŸ!
             </Text>
           </View>
           <TouchableOpacity
@@ -139,19 +139,19 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* ⏱️ Sınav Geri Sayım Sayacı */}
+        {/* â±ï¸ SÄ±nav Geri SayÄ±m SayacÄ± */}
         <View style={[styles.countdownCard, { backgroundColor: colors.primary }]}>
           <View style={styles.countdownHeader}>
             <View style={styles.countdownBadge}>
               <Text style={styles.countdownBadgeText}>YKS 2027</Text>
             </View>
-            <Text style={styles.countdownTitle}>Sınava Kalan Süre</Text>
+            <Text style={styles.countdownTitle}>SÄ±nava Kalan SÃ¼re</Text>
           </View>
 
           <View style={styles.timeGrid}>
             <View style={styles.timeBox}>
               <Text style={styles.timeNum}>{timeLeft.days}</Text>
-              <Text style={styles.timeLabel}>GÜN</Text>
+              <Text style={styles.timeLabel}>GÃœN</Text>
             </View>
             <Text style={styles.timeColon}>:</Text>
             <View style={styles.timeBox}>
@@ -171,7 +171,7 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* 📅 Günlük Çalışma Programı Kartı */}
+        {/* ðŸ“… GÃ¼nlÃ¼k Ã‡alÄ±ÅŸma ProgramÄ± KartÄ± */}
         <View style={[styles.planCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.planHeader}>
             <View style={styles.planHeaderMain}>
@@ -180,12 +180,12 @@ export default function HomeScreen() {
               </View>
               <View style={{ flex: 1, justifyContent: "center" }}>
                 <Text style={[styles.planTitle, { color: colors.foreground }]} numberOfLines={1}>
-                  Günün Programı
+                  GÃ¼nÃ¼n ProgramÄ±
                 </Text>
                 <Text style={[styles.planSub, { color: colors.mutedForeground }]} numberOfLines={1}>
                   {planStats.total > 0
-                    ? `${planStats.completed}/${planStats.total} tamamlandı (%${planStats.pct})`
-                    : "Plan oluşturulmadı"}
+                    ? `${planStats.completed}/${planStats.total} tamamlandÄ± (%${planStats.pct})`
+                    : "Plan oluÅŸturulmadÄ±"}
                 </Text>
               </View>
             </View>
@@ -195,7 +195,7 @@ export default function HomeScreen() {
               onPress={() => navigateTo("/(tabs)/plan")}
             >
               <Text style={[styles.planActionText, { color: colors.primary }]}>
-                {planStats.total > 0 ? "Düzenle" : "Planla"}
+                {planStats.total > 0 ? "DÃ¼zenle" : "Planla"}
               </Text>
               <Feather name="chevron-right" size={13} color={colors.primary} />
             </TouchableOpacity>
@@ -207,7 +207,7 @@ export default function HomeScreen() {
                 <View style={[styles.planFill, { width: `${planStats.pct}%`, backgroundColor: colors.primary }]} />
               </View>
 
-              {/* Saate Göre Sıralı Ders Listesi */}
+              {/* Saate GÃ¶re SÄ±ralÄ± Ders Listesi */}
               <View style={styles.sessionListContainer}>
                 {sortedSessionsList.map((item, index) => {
                   const isDone = !!(item.completed || item.isDone || item.done);
@@ -241,11 +241,11 @@ export default function HomeScreen() {
                           ]}
                           numberOfLines={1}
                         >
-                          {item.subjectName || item.title || item.name || "Çalışma Seansı"}
+                          {item.subjectName || item.title || item.name || "Ã‡alÄ±ÅŸma SeansÄ±"}
                         </Text>
                         {item.topicName ? (
                           <Text style={[styles.sessionTopic, { color: colors.mutedForeground }]} numberOfLines={1}>
-                            {item.topicName} {durationStr ? `• ${durationStr}` : ""}
+                            {item.topicName} {durationStr ? `â€¢ ${durationStr}` : ""}
                           </Text>
                         ) : durationStr ? (
                           <Text style={[styles.sessionTopic, { color: colors.mutedForeground }]} numberOfLines={1}>
@@ -273,13 +273,13 @@ export default function HomeScreen() {
           )}
         </View>
 
-        {/* 🤖 Yapay Zeka Asistanları (Premium Kilitli) */}
-        <Text style={[styles.sectionTitle, { color: colors.foreground, marginTop: 18 }]}>Yapay Zeka Asistanları</Text>
+        {/* ðŸ¤– Yapay Zeka AsistanlarÄ± (Premium Kilitli) */}
+        <Text style={[styles.sectionTitle, { color: colors.foreground, marginTop: 18 }]}>Yapay Zeka AsistanlarÄ±</Text>
         <View style={styles.gridContainer}>
           <TouchableOpacity
             style={[styles.aiCard, { backgroundColor: "#7C3AED" }]}
             activeOpacity={0.85}
-            onPress={() => handleAiNavigation("/ai-coach", "AI Koç")}
+            onPress={() => handleAiNavigation("/ai-coach", "AI KoÃ§")}
           >
             <View style={styles.aiHeaderRow}>
               <View style={styles.iconCircle}>
@@ -291,14 +291,14 @@ export default function HomeScreen() {
                 </View>
               )}
             </View>
-            <Text style={styles.aiCardTitle}>AI Koç</Text>
-            <Text style={styles.aiCardSub} numberOfLines={1}>Çalışma rehberi & analiz</Text>
+            <Text style={styles.aiCardTitle}>AI KoÃ§</Text>
+            <Text style={styles.aiCardSub} numberOfLines={1}>Ã‡alÄ±ÅŸma rehberi & analiz</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={[styles.aiCard, { backgroundColor: "#2563EB" }]}
             activeOpacity={0.85}
-            onPress={() => handleAiNavigation("/ai-teacher", "AI Öğretmen")}
+            onPress={() => handleAiNavigation("/ai-teacher", "AI Ã–ÄŸretmen")}
           >
             <View style={styles.aiHeaderRow}>
               <View style={styles.iconCircle}>
@@ -310,13 +310,13 @@ export default function HomeScreen() {
                 </View>
               )}
             </View>
-            <Text style={styles.aiCardTitle}>AI Öğretmen</Text>
-            <Text style={styles.aiCardSub} numberOfLines={1}>Konu anlatımı & soru çözümü</Text>
+            <Text style={styles.aiCardTitle}>AI Ã–ÄŸretmen</Text>
+            <Text style={styles.aiCardSub} numberOfLines={1}>Konu anlatÄ±mÄ± & soru Ã§Ã¶zÃ¼mÃ¼</Text>
           </TouchableOpacity>
         </View>
 
-        {/* 📊 Hızlı Erişim & Analizler */}
-        <Text style={[styles.sectionTitle, { color: colors.foreground, marginTop: 22 }]}>Hızlı Erişim & Analizler</Text>
+        {/* ðŸ“Š HÄ±zlÄ± EriÅŸim & Analizler */}
+        <Text style={[styles.sectionTitle, { color: colors.foreground, marginTop: 22 }]}>HÄ±zlÄ± EriÅŸim & Analizler</Text>
         <View style={styles.listContainer}>
           <TouchableOpacity
             style={[styles.menuRow, { backgroundColor: colors.card, borderColor: colors.border }]}
@@ -340,7 +340,7 @@ export default function HomeScreen() {
               <Feather name="file-text" size={20} color="#059669" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.menuTitle, { color: colors.foreground }]} numberOfLines={1}>Deneme Sınavları</Text>
+              <Text style={[styles.menuTitle, { color: colors.foreground }]} numberOfLines={1}>Deneme SÄ±navlarÄ±</Text>
               <Text style={[styles.menuSub, { color: colors.mutedForeground }]} numberOfLines={1}>TYT & AYT denemelerini kaydet</Text>
             </View>
             <Feather name="chevron-right" size={20} color={colors.mutedForeground} />
@@ -354,8 +354,8 @@ export default function HomeScreen() {
               <Feather name="award" size={20} color="#D97706" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.menuTitle, { color: colors.foreground }]} numberOfLines={1}>Başarılar & Rozetler</Text>
-              <Text style={[styles.menuSub, { color: colors.mutedForeground }]} numberOfLines={1}>Kazanılan rozetler ve istatistikler</Text>
+              <Text style={[styles.menuTitle, { color: colors.foreground }]} numberOfLines={1}>BaÅŸarÄ±lar & Rozetler</Text>
+              <Text style={[styles.menuSub, { color: colors.mutedForeground }]} numberOfLines={1}>KazanÄ±lan rozetler ve istatistikler</Text>
             </View>
             <Feather name="chevron-right" size={20} color={colors.mutedForeground} />
           </TouchableOpacity>
@@ -368,15 +368,15 @@ export default function HomeScreen() {
               <Feather name="star" size={20} color="#DC2626" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.menuTitle, { color: colors.foreground }]} numberOfLines={1}>Premium Kulübü</Text>
-              <Text style={[styles.menuSub, { color: colors.mutedForeground }]} numberOfLines={1}>Abonelik ve avantajlı özellikler</Text>
+              <Text style={[styles.menuTitle, { color: colors.foreground }]} numberOfLines={1}>Premium KulÃ¼bÃ¼</Text>
+              <Text style={[styles.menuSub, { color: colors.mutedForeground }]} numberOfLines={1}>Abonelik ve avantajlÄ± Ã¶zellikler</Text>
             </View>
             <Feather name="chevron-right" size={20} color={colors.mutedForeground} />
           </TouchableOpacity>
         </View>
       </ScrollView>
 
-      {/* 🔒 Özel Tasarım Premium Kilit Modalı */}
+      {/* ðŸ”’ Ã–zel TasarÄ±m Premium Kilit ModalÄ± */}
       <Modal
         visible={lockModalVisible}
         transparent
@@ -393,9 +393,9 @@ export default function HomeScreen() {
               <Feather name="lock" size={28} color={colors.primary} />
             </View>
 
-            <Text style={[modalStyles.title, { color: colors.foreground }]}>Premium Özellik 🔒</Text>
+            <Text style={[modalStyles.title, { color: colors.foreground }]}>Premium Ã–zellik ðŸ”’</Text>
             <Text style={[modalStyles.desc, { color: colors.mutedForeground }]}>
-              {lockedFeatureName} özelliğini kullanabilmek ve yapay zeka desteğinden faydalanmak için Premium Kulübü'ne katılman gerekiyor.
+              {lockedFeatureName} Ã¶zelliÄŸini kullanabilmek ve yapay zeka desteÄŸinden faydalanmak iÃ§in Premium KulÃ¼bÃ¼'ne katÄ±lman gerekiyor.
             </Text>
 
             <TouchableOpacity
@@ -406,7 +406,7 @@ export default function HomeScreen() {
                 router.push("/premium");
               }}
             >
-              <Text style={modalStyles.primaryBtnText}>Premium'a Geç</Text>
+              <Text style={modalStyles.primaryBtnText}>Premium'a GeÃ§</Text>
               <Feather name="arrow-right" size={16} color="#FFF" />
             </TouchableOpacity>
 
@@ -415,7 +415,7 @@ export default function HomeScreen() {
               activeOpacity={0.8}
               onPress={() => setLockModalVisible(false)}
             >
-              <Text style={[modalStyles.secondaryBtnText, { color: colors.mutedForeground }]}>Vazgeç</Text>
+              <Text style={[modalStyles.secondaryBtnText, { color: colors.mutedForeground }]}>VazgeÃ§</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -564,4 +564,5 @@ const styles = StyleSheet.create({
   menuTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   menuSub: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
 });
+
 
