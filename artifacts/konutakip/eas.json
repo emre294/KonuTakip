@@ -6,13 +6,29 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "ADMOB_TEST_ADS": "true"
+      }
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "ADMOB_TEST_ADS": "true"
+      }
     },
     "production": {
       "autoIncrement": true,
+      "env": {
+        "ADMOB_ANDROID_APP_ID": "ca-app-pub-9527538389348648~4537675959",
+        "EXPO_PUBLIC_ADMOB_ANDROID_BANNER_ID": "ca-app-pub-9527538389348648/1569390976",
+        "EXPO_PUBLIC_AI_FEATURES_ENABLED": "false",
+        "EXPO_PUBLIC_ADMOB_ANDROID_TYT_BANNER_ID": "ca-app-pub-9527538389348648/1565521548",
+        "EXPO_PUBLIC_ADMOB_ANDROID_AYT_BANNER_ID": "ca-app-pub-9527538389348648/8312114488",
+        "EXPO_PUBLIC_ADMOB_ANDROID_QUESTIONS_BANNER_ID": "ca-app-pub-9527538389348648/6066380041",
+        "EXPO_PUBLIC_ADMOB_ANDROID_MOCK_EXAMS_BANNER_ID": "ca-app-pub-9527538389348648/9841973528",
+        "EXPO_PUBLIC_ADMOB_ANDROID_STATISTICS_BANNER_ID": "ca-app-pub-9527538389348648/8419925696"
+      },
       "android": {
         "buildType": "app-bundle"
       }

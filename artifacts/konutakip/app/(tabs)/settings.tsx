@@ -1,9 +1,14 @@
-﻿import { Feather, Ionicons } from "@expo/vector-icons";
+import { AD_FREE_PRODUCT_ID, HAS_ANDROID_BANNERS, SHOW_TEST_ADS } from "@/constants/ads";
+import { useBilling } from "@/contexts/BillingContext";
+import { Feather, Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import {
+  Linking,
   Platform,
+  Switch,
   ScrollView,
   StyleSheet,
   Text,
@@ -54,7 +59,7 @@ function Section({ title, children, colors }: { title: string; children: React.R
 }
 
 const THEME_OPTIONS: { value: ThemePreference; label: string; icon: string }[] = [
-  { value: "light", label: "AÃÂ§ÃÂ±k Mod", icon: "sun" },
+  { value: "light", label: "Açık Mod", icon: "sun" },
   { value: "dark",  label: "Koyu Mod", icon: "moon" },
   { value: "system", label: "Sistem", icon: "smartphone" },
 ];
@@ -92,7 +97,24 @@ export default function SettingsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { profile, achievements, questions, sessions, mockExamResults } = useApp();
+  const { adFree, adFreeEntitlement, adFreePrice, isConnected, isLoading, error: billingError, purchaseAdFree, restoreAdFree } = useBilling();
   const { isPremium } = usePremium();
+  const { premiumGold, setPremiumGold } = useTheme();
+  const [manageError, setManageError] = useState(false);
+  const subscription = adFreeEntitlement?.kind === "subscription" ? adFreeEntitlement : null;
+  const expiry = subscription ? new Date(subscription.expiresAt).toLocaleDateString("tr-TR") : null;
+  const subscriptionStatus = subscription?.state === "IN_GRACE_PERIOD"
+    ? "Ödeme düzeltme süresinde · reklamsız erişim etkin"
+    : subscription?.autoRenewing
+      ? `Aktif · sonraki yenileme ${expiry}`
+      : subscription
+        ? `Yenileme kapalı · erişim ${expiry} tarihine kadar`
+        : adFree ? "Reklamsız kullanım etkin" : "Aylık abonelik";
+  const manageSubscription = () => {
+    setManageError(false);
+    void Linking.openURL(`https://play.google.com/store/account/subscriptions?sku=${AD_FREE_PRODUCT_ID}&package=com.KonuTakip.app`)
+      .catch(() => setManageError(true));
+  };
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
   const botPad = insets.bottom + (Platform.OS === "web" ? 34 : 0) + 90;
@@ -118,14 +140,45 @@ export default function SettingsScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.profileName}>{profile.name}</Text>
-              <Text style={styles.profileMeta}>{profile.grade === "12" ? "12. SÃÂ±nÃÂ±f" : "Mezun"} Ã¢â¬Â¢ {fieldLabel}</Text>
-              <Text style={styles.profileTarget} numberOfLines={1}>{profile.targetUniversity} Ã¢â¬â {profile.targetDepartment}</Text>
+              <Text style={styles.profileMeta}>{profile.grade === "12" ? "12. Sınıf" : "Mezun"} • {fieldLabel}</Text>
+              <Text style={styles.profileTarget} numberOfLines={1}>{profile.targetUniversity} — {profile.targetDepartment}</Text>
             </View>
           </View>
         </Animated.View>
       )}
 
-      {/* Ã¢ââ¬Ã¢ââ¬ Premium card Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬Ã¢ââ¬ */}
+      {Platform.OS === "android" && (adFree || HAS_ANDROID_BANNERS || SHOW_TEST_ADS) && (
+        <Section title="REKLAMSIZ KULLANIM" colors={colors}>
+          {adFree ? (
+            <>
+              <LinearGradient colors={colors.goldGradient} style={{ borderColor: colors.goldBorder, borderWidth: 1, borderRadius: 16, margin: 10, padding: 14, gap: 6 }}>
+                <Text style={{ color: colors.gold, fontFamily: "Inter_700Bold" }}>★ Premium Reklamsız</Text>
+                <Text style={{ color: colors.foreground }}>{subscriptionStatus}</Text>
+              </LinearGradient>
+              <SettingRow icon="star" label="Premium Gold" colors={colors}
+                rightElement={<Switch accessibilityLabel="Premium Gold temasını kullan" value={premiumGold}
+                  onValueChange={setPremiumGold} trackColor={{ false: colors.border, true: colors.goldBorder }} />} />
+            </>
+          ) : (
+            <SettingRow icon="shield" label="KonuTakip Premium Reklamsız"
+              value={adFreePrice ? `${adFreePrice} / ay · Google Play’de iptal edilene kadar otomatik yenilenir` : undefined}
+              onPress={isLoading || !isConnected || !adFreePrice ? undefined : () => void purchaseAdFree()} colors={colors} />
+          )}
+          <SettingRow icon="external-link" label="Google Play’de aboneliği yönet veya iptal et"
+            onPress={manageSubscription} colors={colors} />
+          {manageError && <Text accessibilityLiveRegion="polite" style={{ color: colors.destructive, margin: 12 }}>Google Play abonelik sayfası açılamadı.</Text>}
+          <SettingRow
+            icon="refresh-cw"
+            label="Reklamsız erişimi geri yükle"
+            onPress={isLoading || !isConnected ? undefined : () => void restoreAdFree()}
+            colors={colors}
+            last
+          />
+          {billingError && <Text accessibilityLiveRegion="polite" style={{ color: colors.destructive, margin: 12 }}>{billingError}</Text>}
+        </Section>
+      )}
+
+      {/* ── Premium card ──────────────────────────────────────────────────── */}
       {false && (
 <Animated.View entering={FadeInDown.delay(100).duration(500)}>
         <TouchableOpacity
@@ -137,21 +190,21 @@ export default function SettingsScreen() {
           ]}
         >
           <View style={styles.premiumCardLeft}>
-            <Text style={styles.premiumCardStar} numberOfLines={1}>Ã¢Ëâ¦</Text>
+            <Text style={styles.premiumCardStar} numberOfLines={1}>★</Text>
             <View style={styles.premiumCardTextWrap}>
               <Text style={styles.premiumCardTitle}>
-                {isPremium ? "Premium ÃÅye" : "KonuTakip Premium"}
+                {isPremium ? "Premium Üye" : "KonuTakip Premium"}
               </Text>
               <Text style={styles.premiumCardSub}>
                 {isPremium
-                  ? "AI ÃÂ¶zellikleri ve geliÃÅ¸miÃÅ¸ analitik aktif"
-                  : "AI ÃÂ¶zellikleri ve ÃÂ§ok daha fazlasÃÂ±"}
+                  ? "AI özellikleri ve gelişmiş analitik aktif"
+                  : "AI özellikleri ve çok daha fazlası"}
               </Text>
             </View>
           </View>
           {!isPremium && (
             <View style={styles.premiumCardBadge}>
-              <Text style={styles.premiumCardBadgeText}>KeÃÅ¸fet</Text>
+              <Text style={styles.premiumCardBadgeText}>Keşfet</Text>
             </View>
           )}
           {isPremium && (
@@ -163,31 +216,31 @@ export default function SettingsScreen() {
 
       <Animated.View entering={FadeInDown.delay(120).duration(500)}>
         <Section title="HEDEFLER" colors={colors}>
-          <SettingRow icon="target" label="Hedef ÃÅniversite" value={profile?.targetUniversity ?? "-"} colors={colors} />
-          <SettingRow icon="book-open" label="Hedef BÃÂ¶lÃÂ¼m" value={profile?.targetDepartment ?? "-"} colors={colors} />
+          <SettingRow icon="target" label="Hedef Üniversite" value={profile?.targetUniversity ?? "-"} colors={colors} />
+          <SettingRow icon="book-open" label="Hedef Bölüm" value={profile?.targetDepartment ?? "-"} colors={colors} />
           <SettingRow icon="trending-up" label="TYT Hedef Puan" value={`${profile?.tytTargetScore ?? "-"}`} colors={colors} />
           <SettingRow icon="trending-up" label="AYT Hedef Puan" value={`${profile?.aytTargetScore ?? "-"}`} colors={colors} />
-          <SettingRow icon="layers" label="Ãâ¡alÃÂ±ÃÅ¸ma AlanÃÂ±" value={fieldLabel} colors={colors}
+          <SettingRow icon="layers" label="Çalışma Alanı" value={fieldLabel} colors={colors}
 />
 
         </Section>
       </Animated.View>
 
       <Animated.View entering={FadeInDown.delay(160).duration(500)}>
-        <Section title="ANALÃÂ°TÃÂ°K" colors={colors}>
-          <SettingRow icon="bar-chart-2" label="ÃÂ°statistikler" onPress={() => router.push("/statistics")} colors={colors} />
+        <Section title="ANALİTİK" colors={colors}>
+          <SettingRow icon="bar-chart-2" label="İstatistikler" onPress={() => router.push("/statistics")} colors={colors} />
           <SettingRow icon="clipboard" label="Deneme Takibi" value={`${mockExamResults.length} deneme`} onPress={() => router.push("/mock-exams")} colors={colors} />
           <SettingRow icon="trending-up" label="Deneme Analizi" onPress={() => router.push("/exam-analytics")} colors={colors} />
-          <SettingRow icon="award" label="BaÃÅ¸arÃÂ±lar" value={`${unlockedCount}/${achievements.length}`} onPress={() => router.push("/achievements")} colors={colors} />
+          <SettingRow icon="award" label="Başarılar" value={`${unlockedCount}/${achievements.length}`} onPress={() => router.push("/achievements")} colors={colors} />
           {false && (
-<SettingRow icon="zap" label="AI Ãâ¡alÃÂ±ÃÅ¸ma KoÃÂ§u" onPress={() => router.push("/ai-coach")} colors={colors}
+<SettingRow icon="zap" label="AI Çalışma Koçu" onPress={() => router.push("/ai-coach")} colors={colors}
 />
 )}
 
           {false && (
 <SettingRow
             icon="book-open"
-            label="AI ÃâÃÅ¸retmen"
+            label="AI Öğretmen"
             onPress={() => router.push("/ai-teacher")}
             colors={colors}
             last
@@ -198,7 +251,7 @@ export default function SettingsScreen() {
 
       <Animated.View entering={FadeInDown.delay(200).duration(500)}>
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>GÃâRÃÅNÃÅM</Text>
+          <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>GÖRÜNÜM</Text>
           <View style={[styles.sectionCard, { backgroundColor: colors.card, padding: 14 }]}>
             <View style={styles.themeHeaderRow}>
               <View style={[styles.iconWrap, { backgroundColor: colors.secondary }]}>
@@ -213,7 +266,7 @@ export default function SettingsScreen() {
 
       <Animated.View entering={FadeInDown.delay(240).duration(500)}>
         <Section title="YARDIM" colors={colors}>
-          <SettingRow icon="help-circle" label="SÃÂ±k Sorulan Sorular" onPress={() => router.push("/faq")} colors={colors}
+          <SettingRow icon="help-circle" label="Sık Sorulan Sorular" onPress={() => router.push("/faq")} colors={colors}
 />
 
         </Section>
@@ -231,7 +284,7 @@ export default function SettingsScreen() {
           </View>
           <View style={[styles.statBox, { backgroundColor: colors.card }]}>
             <Text style={[styles.statValue, { color: colors.success }]}>{unlockedCount}</Text>
-            <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>BaÃÅ¸arÃÂ±</Text>
+            <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Başarı</Text>
           </View>
           <View style={[styles.statBox, { backgroundColor: colors.card }]}>
             <Text style={[styles.statValue, { color: "#7C3AED" }]}>{mockExamResults.length}</Text>

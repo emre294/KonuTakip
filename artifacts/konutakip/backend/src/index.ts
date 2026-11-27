@@ -1,3 +1,5 @@
+import { billingStatus, requirePremium, verifyAdFree, verifyAdFreeSubscription, refreshAdFreeFromPlay } from "./middleware/premium.js";
+import { aiRateLimiter } from "./middleware/rateLimiter.js";
 ﻿import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -20,13 +22,21 @@ app.use(
   })
 );
 
-app.use(express.json({ limit: "25mb" }));
-
 app.get("/health", (_request, response) => {
   response.json({
     status: "ok",
     service: "konutakip-backend"
   });
+});
+
+app.get("/api/billing/status", aiRateLimiter, billingStatus);
+app.get("/api/billing/ad-free/status", aiRateLimiter, billingStatus);
+app.post("/api/billing/ad-free/verify", aiRateLimiter, verifyAdFree);
+app.post("/api/billing/ad-free/subscription", aiRateLimiter, verifyAdFreeSubscription);
+app.post("/api/billing/ad-free/rtdn", express.json({ limit: "32kb" }), refreshAdFreeFromPlay);
+
+app.post("/api/billing/verify", aiRateLimiter, requirePremium, (_request, response) => {
+  response.json({ isValid: true, expiresAt: response.locals.entitlement.expiresAt });
 });
 
 app.use("/api/v1/ai", aiRouter);
@@ -39,7 +49,7 @@ app.use((_request, response) => {
 
 app.use(errorHandler);
 
-app.listen(env.PORT, "0.0.0.0", () => {
+export const server = app.listen(env.PORT, "0.0.0.0", () => {
   console.log(`KonuTakip backend çalışıyor: http://localhost:${env.PORT}`);
 });
 

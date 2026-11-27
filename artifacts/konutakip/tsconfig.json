@@ -1,4 +1,4 @@
-﻿{
+{
     "extends":  "expo/tsconfig.base",
     "compilerOptions":  {
                             "incremental":  true,
@@ -24,6 +24,7 @@
                    ],
     "exclude":  [
                     "code-backups",
+                    "step7-final-backup",
                     "backend"
                 ]
 }

@@ -99,6 +99,9 @@ export interface IBillingService {
   connect(): Promise<void>;
   disconnect(): Promise<void>;
   purchaseMonthlySubscription(): Promise<void>;
+  queryAdFreePrice?(): Promise<string | null>;
+  purchaseAdFree?(): Promise<void>;
+  restoreAdFree?(): Promise<boolean>;
   restorePurchases(): Promise<boolean>;
   queryPurchases(): Promise<BillingPurchase[]>;
   queryProducts(): Promise<BillingProduct[]>;
@@ -119,7 +122,11 @@ export type PurchaseErrorCallback = (error: BillingError) => void;
 export type PurchasePendingCallback = (purchase: BillingPurchase) => void;
 export type ConnectionChangeCallback = (isConnected: boolean) => void;
 
+export type AdFreeEntitlement = { kind: "subscription"; expiresAt: string; state: string; autoRenewing: boolean; startedAt: string | null }
+  | { kind: "legacy" };
+
 export interface BillingCallbacks {
+  onAdFreeChange?: (entitlement: AdFreeEntitlement | null, newPurchase?: boolean) => void;
   onPurchaseSuccess: PurchaseSuccessCallback;
   onPurchaseError: PurchaseErrorCallback;
   onPurchasePending: PurchasePendingCallback;

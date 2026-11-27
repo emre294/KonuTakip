@@ -360,6 +360,7 @@ export function buildFeaturePrompt(
   };
 
   delete contextData.lastUserMessage;
+  delete contextData.attachments;
 
   return `
 GÖREV TÜRÜ:

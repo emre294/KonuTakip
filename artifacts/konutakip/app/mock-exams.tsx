@@ -1,3 +1,5 @@
+import { StudyBanner } from "@/components/StudyBanner";
+import { LinearGradient } from "expo-linear-gradient";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -116,7 +118,7 @@ function ExamCard({ result, onDelete, colors }: {
   const accentColor = isTYT ? colors.primary : "#7C3AED";
 
   return (
-    <View style={[styles.examCard, { backgroundColor: colors.card, borderLeftColor: accentColor, borderLeftWidth: 3 }]}>
+    <View style={[styles.examCard, colors.premiumGold && { borderWidth: 1, borderColor: colors.goldBorder }, { backgroundColor: colors.card, borderLeftColor: accentColor, borderLeftWidth: 3 }]}>
       <TouchableOpacity onPress={() => setExpanded((e) => !e)} activeOpacity={0.8}>
         <View style={styles.examCardHeader}>
           <View style={[styles.examTypeBadge, { backgroundColor: accentColor }]}>
@@ -430,16 +432,16 @@ export default function MockExamsScreen() {
         {mockExamResults.length > 0 && (
           <Animated.View entering={FadeInDown.delay(60).duration(500)}>
             <View style={styles.summaryRow}>
-              <View style={[styles.summaryCard, { backgroundColor: colors.primary }]}>
+              <LinearGradient colors={["#286FF1", "#1547B9"]} style={[styles.summaryCard, colors.premiumGold && { borderWidth: 1, borderColor: colors.goldBorder }]}>
                 <Text style={styles.summaryLabel}>En Yüksek TYT</Text>
                 <Text style={styles.summaryValue}>{highestTYT.toFixed(2)}</Text>
                 <Text style={styles.summarySub}>{tytResults.length} deneme</Text>
-              </View>
-              <View style={[styles.summaryCard, { backgroundColor: "#7C3AED" }]}>
+              </LinearGradient>
+              <LinearGradient colors={["#783BF2", "#4D19BD"]} style={[styles.summaryCard, colors.premiumGold && { borderWidth: 1, borderColor: colors.goldBorder }]}>
                 <Text style={styles.summaryLabel}>En Yüksek AYT</Text>
                 <Text style={styles.summaryValue}>{highestAYT.toFixed(2)}</Text>
                 <Text style={styles.summarySub}>{aytResults.length} deneme</Text>
-              </View>
+              </LinearGradient>
             </View>
           </Animated.View>
         )}
@@ -450,7 +452,7 @@ export default function MockExamsScreen() {
               <TouchableOpacity
                 key={f}
                 onPress={() => setFilter(f)}
-                style={[styles.filterBtn, { backgroundColor: filter === f ? colors.primary : colors.card }]}
+                style={[styles.filterBtn, { backgroundColor: filter === f ? colors.primary : colors.premiumGold ? colors.goldTint : colors.card }]}
               >
                 <Text style={[styles.filterText, { color: filter === f ? "#fff" : colors.mutedForeground }]}>
                   {f === "ALL" ? "Tümü" : f}
@@ -491,6 +493,7 @@ export default function MockExamsScreen() {
             <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
           </TouchableOpacity>
         )}
+        {!showModal && <StudyBanner placement="mockExams" />}
       </ScrollView>
 
       <AddExamModal

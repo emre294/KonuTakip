@@ -1,3 +1,4 @@
+import { StudyBanner } from "@/components/StudyBanner";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useMemo } from "react";
@@ -31,7 +32,7 @@ function BarChart({ data, colors }: {
       {data.map((d, i) => (
         <View key={i} style={styles.barGroup}>
           <Text style={[styles.barValue, { color: colors.mutedForeground }]}>{d.value}</Text>
-          <View style={[styles.barBg, { backgroundColor: colors.border }]}>
+          <View style={[styles.barBg, { backgroundColor: colors.premiumGold ? colors.goldTint : colors.border }]}>
             <View
               style={[
                 styles.barFill,
@@ -56,7 +57,7 @@ function StatCard({ title, value, sub, icon, color, colors }: {
   colors: ReturnType<typeof import("@/hooks/useColors").useColors>;
 }) {
   return (
-    <View style={[styles.statCard, { backgroundColor: colors.card }]}>
+    <View style={[styles.statCard, colors.premiumGold && { borderWidth: 1, borderColor: colors.goldBorder }, { backgroundColor: colors.card }]}>
       <View style={[styles.statIcon, { backgroundColor: color + "20" }]}>
         <Ionicons name={icon as never} size={20} color={color} />
       </View>
@@ -203,6 +204,7 @@ export default function StatisticsScreen() {
           </View>
         </Animated.View>
       )}
+      <StudyBanner placement="statistics" />
     </ScrollView>
   );
 }

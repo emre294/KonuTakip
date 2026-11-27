@@ -1,7 +1,10 @@
+import { AI_FEATURES_ENABLED } from "@/constants/features";
+import { PremiumGate } from "@/components/PremiumGate";
+import { getCoachIntent } from "@/utils/ai/coachIntent";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Feather, Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import React, { useRef, useState, useEffect } from "react";
+import { Redirect, router } from "expo-router";
+import React, { useMemo, useRef, useState, useEffect } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -15,12 +18,11 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import Markdown from "react-native-markdown-display";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { PremiumGate } from "@/components/PremiumGate";
 import { useApp } from "@/contexts/AppContext";
 import { AYT_SUBJECTS_BY_FIELD, StudyField, TYT_SUBJECTS } from "@/data/subjects";
 import { useColors } from "@/hooks/useColors";
 import { sendAIMessage, type AIMessage } from "@/services/aiService";
-import { PremiumFeature } from "@/utils/premium";
+
 
 interface ChatMessage extends AIMessage {
   id: string;
@@ -121,34 +123,6 @@ function cleanAIText(value: string): string {
 
 
 
-
-const QUESTION_PATTERNS = [
-  "çöz",
-  "çözer misin",
-  "çözebilir misin",
-  "kaçtır",
-  "doğru cevap",
-  "a)",
-  "b)",
-  "c)",
-  "d)",
-  "e)",
-  "=",
-  "soru",
-  "test",
-  "şık",
-  "işlem",
-  "bulunuz",
-  "hesapla",
-];
-
-function isQuestionRequest(text: string): boolean {
-  const value = text.toLocaleLowerCase("tr-TR");
-
-  return QUESTION_PATTERNS.some((pattern) =>
-    value.includes(pattern)
-  );
-}
 
 function buildCoachCurriculumSnapshot(
   topicCompletion: Record<string, boolean>,
@@ -302,6 +276,15 @@ function buildCoachCurriculumSnapshot(
     .join("\n");
 }
 
+export default function AICoachScreen() {
+  if (!AI_FEATURES_ENABLED) return <Redirect href="/" />;
+  return (
+    <PremiumGate featureName="AI Çalışma Koçu">
+      <AICoachContent />
+    </PremiumGate>
+  );
+}
+
 function AICoachContent() {
   const colors = useColors();
   const {
@@ -312,9 +295,40 @@ function AICoachContent() {
     aytProgress,
     studyStreak,
     totalTopicsCompleted,
+    mockExamResults,
+    questions,
+    sessions,
   } = useApp();
+  const studySummary = useMemo(() => {
+    const exams = ["TYT", "AYT"].map((type) => {
+      const results = mockExamResults.filter((exam) => exam.type === type).sort((a, b) => a.date.localeCompare(b.date));
+      if (!results.length) return `${type}: deneme kaydı yok.`;
+      const nets = results.map((exam) => exam.totalNet);
+      const average = nets.reduce((sum, net) => sum + net, 0) / nets.length;
+      const latest = results.at(-1)!;
+      const change = nets.length > 1 ? `, son değişim ${(latest.totalNet - nets[nets.length - 2]).toFixed(2)} net` : "";
+      const subjectNets = latest.type === "TYT"
+        ? { Türkçe: latest.turkishNet, Matematik: latest.mathNet, Fen: latest.scienceNet, Sosyal: latest.socialNet }
+        : latest.fieldNets;
+      return `${type}: ${nets.length} deneme, ortalama ${average.toFixed(2)}, en düşük ${Math.min(...nets).toFixed(2)}, en yüksek ${Math.max(...nets).toFixed(2)}${change}. Son ders netleri: ${Object.entries(subjectNets ?? {}).map(([subject, net]) => `${subject} ${net}`).join(", ")}.`;
+    });
+    const today = new Date().toISOString().slice(0, 10);
+    const due = questions.filter((question) => !question.understood && question.nextReviewDate <= today);
+    const bySubject = new Map<string, number>();
+    for (const question of due) bySubject.set(question.subjectName, (bySubject.get(question.subjectName) ?? 0) + 1);
+    const review = [...bySubject].sort((a, b) => b[1] - a[1]).slice(0, 5)
+      .map(([subject, count]) => `${subject}: ${count}`).join(", ");
+    return [
+      `**Konu ilerlemesi:** TYT %${tytProgress} · AYT %${aytProgress}. Çalışma serisi: ${studyStreak} gün.`,
+      ...exams,
+      `**Tekrarı gelen sorular:** ${due.length}${review ? ` (${review})` : ""}.`,
+      `**Bugünkü hedef:** ${sessions.filter((session) => session.repeatType === "one_time" ? session.date === today : session.repeatType === "every_day" || session.weekdays?.includes(new Date().getDay())).reduce((sum, session) => sum + session.targetQuestions, 0)} soru.`,
+      due.length ? `**İlk adım:** ${[...bySubject].sort((a, b) => b[1] - a[1])[0][0]} tekrarlarından başla.` : "**İlk adım:** Konular ekranından tamamlanmamış bir kazanım seçip kısa bir tekrar yap.",
+    ].join("\n\n");
+  }, [mockExamResults, questions, sessions, tytProgress, aytProgress, studyStreak]);
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollView>(null);
+  const pendingRequest = useRef(false);
 
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -362,9 +376,10 @@ function AICoachContent() {
   const handleSendMessage = async () => {
     const cleanMessage = input.trim();
 
-    if (!cleanMessage || isLoading) {
-      return;
-    }
+    if (!cleanMessage || !isHistoryLoaded || pendingRequest.current) return;
+    const intent = getCoachIntent(cleanMessage);
+
+    pendingRequest.current = true;
 
     const userMessage: ChatMessage = {
       id: `user-${Date.now()}`,
@@ -373,7 +388,8 @@ function AICoachContent() {
     };
 
     const history: AIMessage[] = messages
-      .filter((message) => message.id !== "welcome")
+      .filter((message) => message.id !== "welcome" && !message.id.startsWith("local-"))
+      .slice(-8)
       .map(({ role, content }) => ({
         role,
         content,
@@ -385,8 +401,7 @@ function AICoachContent() {
     setIsLoading(true);
     scrollToBottom();
 
-
-    if (isQuestionRequest(cleanMessage)) {
+    if (intent === "teacher") {
       setMessages((current) => [
         ...current,
         {
@@ -397,6 +412,7 @@ function AICoachContent() {
         },
       ]);
 
+      pendingRequest.current = false;
       setIsLoading(false);
       scrollToBottom();
 
@@ -426,22 +442,14 @@ function AICoachContent() {
       ].join("\n");
 
       const personalizedMessage = [
-          profile?.name?.trim()
-            ? `Öğrencinin adı: ${profile.name.trim()}`
-            : "",
-          learnerSummary,
-          `Seçili AYT alanı: ${profile?.studyField ?? "Belirtilmedi"}`,
-          curriculumSnapshot,
-          cleanMessage,
-          "Öğrencinin adını her cevapta tekrar etme. Yalnızca doğal ve gerekli olduğunda kullan.",
-        ]
-          .filter(Boolean)
-          .join("\n\n");
+        learnerSummary,
+        `Seçili AYT alanı: ${profile?.studyField ?? "Belirtilmedi"}`,
+        studySummary,
+        curriculumSnapshot.slice(0, 2400),
+        `Öğrencinin isteği: ${cleanMessage.slice(0, 1600)}`,
+      ].filter(Boolean).join("\n\n");
 
-        const answer = await sendAIMessage(
-          personalizedMessage,
-          history
-        );
+      const answer = await sendAIMessage(personalizedMessage, history);
 
       setMessages((current) => [
         ...current,
@@ -458,6 +466,7 @@ function AICoachContent() {
           : "Yapay zekâ yanıtı alınamadı."
       );
     } finally {
+      pendingRequest.current = false;
       setIsLoading(false);
       scrollToBottom();
     }
@@ -514,7 +523,6 @@ function AICoachContent() {
 
         <View style={styles.headerSpacer} />
       </View>
-
       <ScrollView
         ref={scrollRef}
         style={styles.messageList}
@@ -747,14 +755,6 @@ function AICoachContent() {
         </View>
       </View>
     </KeyboardAvoidingView>
-  );
-}
-
-export default function AICoachScreen() {
-  return (
-    <PremiumGate featureId={PremiumFeature.AI_STUDY_COACH_PRO}>
-      <AICoachContent />
-    </PremiumGate>
   );
 }
 

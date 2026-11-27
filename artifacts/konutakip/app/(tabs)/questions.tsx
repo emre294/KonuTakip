@@ -1,5 +1,7 @@
+import { StudyBanner } from "@/components/StudyBanner";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system/legacy";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
@@ -32,7 +34,7 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
-import { useApp, Question, QuestionAttachment } from "@/contexts/AppContext";
+import { generateId, useApp, Question, QuestionAttachment } from "@/contexts/AppContext";
 import { AYT_SUBJECTS_BY_FIELD, TYT_SUBJECTS, Subject } from "@/data/subjects";
 import { useColors } from "@/hooks/useColors";
 
@@ -299,7 +301,7 @@ const QuestionCard = React.memo(function QuestionCard({ question, onUnderstood, 
 
   return (
     <View style={[styles.qCard, {
-      backgroundColor: colors.card,
+      backgroundColor: colors.surfaceElevated,
       borderLeftColor: question.understood ? colors.success : needsReview ? colors.warning : colors.border,
       borderLeftWidth: 3,
     }]}>
@@ -339,7 +341,26 @@ const QuestionCard = React.memo(function QuestionCard({ question, onUnderstood, 
         <Text style={[styles.qNotes, { color: colors.foreground }]}>{question.notes}</Text>
       ) : null}
 
-      {question.attachments.length > 0 && (
+      <View style={styles.reviewRow}>
+        {question.attachments.length === 1 ? (
+          <AttachmentThumb att={question.attachments[0]} colors={colors}
+            onOpenViewer={imageAttachments.length ? () => onOpenImage([imageAttachments[0].uri], 0) : undefined} />
+        ) : null}
+        <View style={styles.reviewDetails}>
+          <Text style={[styles.qReview, { color: colors.mutedForeground }]}>Tekrar: {question.nextReviewDate}</Text>
+
+          {!question.understood && (
+            <TouchableOpacity
+              onPress={() => { onUnderstood(); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); }}
+              style={[styles.understoodBtn, { backgroundColor: colors.success + "20" }]}
+            >
+              <Feather name="check" size={13} color={colors.success} />
+              <Text style={[styles.understoodText, { color: colors.success }]}>Bu Soruyu Anladım</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+      {question.attachments.length > 1 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.attachmentRow}>
           {question.attachments.map((att, i) => {
             const imageIndex = att.type === "image"
@@ -358,18 +379,6 @@ const QuestionCard = React.memo(function QuestionCard({ question, onUnderstood, 
             );
           })}
         </ScrollView>
-      )}
-
-      <Text style={[styles.qReview, { color: colors.mutedForeground }]}>Tekrar: {question.nextReviewDate}</Text>
-
-      {!question.understood && (
-        <TouchableOpacity
-          onPress={() => { onUnderstood(); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); }}
-          style={[styles.understoodBtn, { backgroundColor: colors.success + "20" }]}
-        >
-          <Feather name="check" size={13} color={colors.success} />
-          <Text style={[styles.understoodText, { color: colors.success }]}>Bu Soruyu Anladım</Text>
-        </TouchableOpacity>
       )}
     </View>
   );
@@ -390,10 +399,12 @@ function SubjectSection({ subject, questions, onUnderstood, onEdit, onDelete, on
   const pending = questions.filter((q) => !q.understood).length;
 
   return (
-    <View style={[styles.subjectSection, { backgroundColor: colors.card }]}>
+    <View style={[styles.subjectSection, { backgroundColor: colors.card, borderColor: colors.premiumGold ? colors.goldBorder : colors.border }]}>
       <TouchableOpacity
         onPress={() => { setExpanded((e) => !e); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
         style={styles.subjectHeader}
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
         activeOpacity={0.8}
       >
         <View style={[styles.subjectDot, { backgroundColor: subject.color }]} />
@@ -444,6 +455,8 @@ function QuestionFormModal({ visible, onClose, editingQuestion, onSave, allSubje
   allSubjects: Subject[];
   colors: ReturnType<typeof import("@/hooks/useColors").useColors>;
 }) {
+  const [isSaving, setIsSaving] = useState(false);
+  const saving = useRef(false);
   const [selectedId, setSelectedId] = useState(editingQuestion?.subjectId ?? "");
   const [selectedName, setSelectedName] = useState(editingQuestion?.subjectName ?? "");
   const [notes, setNotes] = useState(editingQuestion?.notes ?? "");
@@ -461,10 +474,8 @@ function QuestionFormModal({ visible, onClose, editingQuestion, onSave, allSubje
   }, [visible, editingQuestion]);
 
   async function pickImage() {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) { Alert.alert("İzin Gerekli", "Fotoğraf galerisine erişim izni verilmedi."); return; }
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsEditing: true,
       quality: 0.8,
     });
@@ -497,9 +508,46 @@ function QuestionFormModal({ visible, onClose, editingQuestion, onSave, allSubje
     setAttachments((prev) => prev.filter((_, idx) => idx !== i));
   }
 
-  function handleSave() {
-    if (!selectedId) { Alert.alert("Hata", "Lütfen bir ders seçin."); return; }
-    onSave(selectedId, selectedName, notes, attachments, reminderInterval);
+  async function handleSave() {
+    if (saving.current) return;
+    if (!selectedId) {
+      Alert.alert("Hata", "Lütfen bir ders seçin.");
+      return;
+    }
+
+    saving.current = true;
+    setIsSaving(true);
+    const copied: string[] = [];
+    try {
+      const directory = FileSystem.documentDirectory && `${FileSystem.documentDirectory}question-attachments/`;
+      const changed = attachments.filter((item) =>
+        !item.uri.startsWith(directory ?? "") && !editingQuestion?.attachments.some((old) => old.uri === item.uri),
+      );
+      if (Platform.OS === "web" || !directory || changed.length === 0) {
+        onSave(selectedId, selectedName, notes, attachments, reminderInterval);
+        return;
+      }
+
+      await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
+      const replacements = new Map<string, string>();
+      for (const item of changed) {
+        if (replacements.has(item.uri)) continue;
+        const extension = item.type === "pdf" ? ".pdf" : item.uri.match(/\.(jpe?g|png|heic|webp)(?=[?#]|$)/i)?.[0] ?? ".jpg";
+        const destination = `${directory}${generateId()}${extension}`;
+        copied.push(destination);
+        await FileSystem.copyAsync({ from: item.uri, to: destination });
+        replacements.set(item.uri, destination);
+      }
+      onSave(selectedId, selectedName, notes, attachments.map((item) => ({
+        ...item, uri: replacements.get(item.uri) ?? item.uri,
+      })), reminderInterval);
+    } catch {
+      await Promise.allSettled(copied.map((uri) => FileSystem.deleteAsync(uri, { idempotent: true })));
+      Alert.alert("Dosya kaydedilemedi", "Ekleri yeniden seçip tekrar dene.");
+    } finally {
+      saving.current = false;
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -523,7 +571,7 @@ function QuestionFormModal({ visible, onClose, editingQuestion, onSave, allSubje
                   <TouchableOpacity
                     key={s.id}
                     onPress={() => { setSelectedId(s.id); setSelectedName(s.name); }}
-                    style={[styles.subjectChip, { backgroundColor: selectedId === s.id ? s.color : colors.card, borderColor: s.color }]}
+                    style={[styles.subjectChip, { backgroundColor: selectedId === s.id ? s.color : colors.premiumGold ? colors.goldTint : colors.card, borderColor: selectedId === s.id || !colors.premiumGold ? s.color : colors.goldBorder }]}
                   >
                     <Text style={[styles.chipText, { color: selectedId === s.id ? "#fff" : colors.foreground }]} numberOfLines={1}>{s.name}</Text>
                   </TouchableOpacity>
@@ -565,11 +613,11 @@ function QuestionFormModal({ visible, onClose, editingQuestion, onSave, allSubje
 
           <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Fotoğraf / Dosya</Text>
           <View style={styles.uploadButtons}>
-            <TouchableOpacity onPress={pickImage} style={[styles.uploadBtn, { backgroundColor: colors.secondary }]}>
+            <TouchableOpacity onPress={() => void pickImage().catch(() => Alert.alert("Fotoğraf seçilemedi."))} style={[styles.uploadBtn, { backgroundColor: colors.secondary }]}>
               <Ionicons name="image-outline" size={18} color={colors.primary} />
               <Text style={[styles.uploadBtnText, { color: colors.primary }]}>Galeri</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={takePhoto} style={[styles.uploadBtn, { backgroundColor: colors.secondary }]}>
+            <TouchableOpacity onPress={() => void takePhoto().catch(() => Alert.alert("Kamera açılamadı."))} style={[styles.uploadBtn, { backgroundColor: colors.secondary }]}>
               <Ionicons name="camera-outline" size={18} color={colors.primary} />
               <Text style={[styles.uploadBtnText, { color: colors.primary }]}>Kamera</Text>
             </TouchableOpacity>
@@ -594,7 +642,7 @@ function QuestionFormModal({ visible, onClose, editingQuestion, onSave, allSubje
             </Text>
           </View>
 
-          <TouchableOpacity onPress={handleSave} style={[styles.saveBtn, { backgroundColor: colors.primary }]}>
+          <TouchableOpacity onPress={() => void handleSave()} disabled={isSaving} style={[styles.saveBtn, { backgroundColor: colors.primary, opacity: isSaving ? 0.6 : 1 }]}>
             <Text style={[styles.saveBtnText, { color: "#fff" }]}>
               {editingQuestion ? "Güncelle" : "Kaydet"}
             </Text>
@@ -611,6 +659,7 @@ export default function QuestionsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { profile, questions, addQuestion, updateQuestion, updateQuestionReminder, deleteQuestion, markQuestionUnderstood } = useApp();
+  const [questionFilter, setQuestionFilter] = useState<"all" | "review" | "understood">("all");
   const [showModal, setShowModal] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
 
@@ -629,12 +678,13 @@ export default function QuestionsScreen() {
   const questionsBySubject = useMemo(() => {
     const map = new Map<string, Question[]>();
     for (const q of questions) {
+      if (questionFilter !== "all" && q.understood !== (questionFilter === "understood")) continue;
       const bucket = map.get(q.subjectId);
       if (bucket) bucket.push(q);
       else map.set(q.subjectId, [q]);
     }
     return map;
-  }, [questions]);
+  }, [questions, questionFilter]);
 
   function handleOpenImage(images: string[], startIndex: number) {
     setViewerImages(images);
@@ -699,6 +749,18 @@ export default function QuestionsScreen() {
           </View>
         </Animated.View>
 
+        {questions.length > 0 && (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+            {([["all", "Tümü"], ["review", "Tekrar edilecek"], ["understood", "Anladıklarım"]] as const).map(([key, label]) => (
+              <TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{ selected: questionFilter === key }}
+                onPress={() => setQuestionFilter(key)} style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 16,
+                  borderWidth: 1, borderColor: colors.premiumGold ? colors.goldBorder : colors.border, backgroundColor: questionFilter === key ? (colors.premiumGold ? colors.goldTint : colors.primary) : colors.card }}>
+                <Text style={{ color: questionFilter === key ? (colors.premiumGold ? colors.gold : "#FFFFFF") : colors.foreground }}>{label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
         {questions.length === 0 ? (
           <Animated.View entering={FadeInDown.duration(400)} style={[styles.empty, { backgroundColor: colors.card }]}>
             <Ionicons name="help-circle-outline" size={40} color={colors.mutedForeground} />
@@ -707,6 +769,8 @@ export default function QuestionsScreen() {
               Yanlış yaptığın soruları ekle — fotoğraf, PDF veya not ile kaydet
             </Text>
           </Animated.View>
+        ) : questionFilter !== "all" && questionsBySubject.size === 0 ? (
+          <Text style={{ color: colors.mutedForeground, paddingVertical: 12 }}>Bu filtrede soru yok.</Text>
         ) : (
           <View style={styles.sections}>
             {allSubjects.map((s) => (
@@ -723,6 +787,7 @@ export default function QuestionsScreen() {
             ))}
           </View>
         )}
+        {!showModal && !viewerVisible && <StudyBanner placement="questions" />}
       </ScrollView>
 
       <QuestionFormModal
@@ -756,7 +821,7 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold" },
   emptyText: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 20 },
   sections: { gap: 12 },
-  subjectSection: { borderRadius: 16, overflow: "hidden", shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 2 },
+  subjectSection: { borderRadius: 18, overflow: "hidden", borderWidth: 1 },
   subjectHeader: { flexDirection: "row", alignItems: "center", padding: 15, gap: 10 },
   subjectDot: { width: 9, height: 9, borderRadius: 4.5 },
   subjectName: { fontSize: 14, fontFamily: "Inter_600SemiBold", flex: 1 },
@@ -790,6 +855,8 @@ const styles = StyleSheet.create({
     borderRadius: 10, marginRight: 8, maxWidth: 160, position: "relative",
   },
   pdfName: { fontSize: 12, fontFamily: "Inter_500Medium", flex: 1 },
+  reviewRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  reviewDetails: { flex: 1, gap: 6 },
   qReview: { fontSize: 11, fontFamily: "Inter_400Regular" },
   understoodBtn: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 11, paddingVertical: 7, borderRadius: 9, alignSelf: "flex-start" },
   understoodText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },

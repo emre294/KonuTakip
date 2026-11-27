@@ -1,3 +1,4 @@
+import { AI_FEATURES_ENABLED } from "@/constants/features";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useState } from "react";
@@ -46,6 +47,7 @@ const FAQ_ITEMS = [
     answer: "Ana sayfadaki Deneme butonundan TYT ve AYT sonuçlarını ayrı ayrı kaydedebilir ve gelişimini takip edebilirsin.",
   },
   {
+    requiresAI: true,
     question: "AI Çalışma Koçu nasıl çalışıyor?",
     answer: "AI Koç, çalışma verilerini inceleyerek eksiklerin ve hedeflerin doğrultusunda kişisel öneriler oluşturur.",
   },
@@ -54,54 +56,66 @@ const FAQ_ITEMS = [
     answer: "Evet. Galeriden görsel, kameradan fotoğraf veya PDF dosyası ekleyebilirsin.",
   },
   {
+    requiresAI: true,
     question: "Neden Premium olmalıyım?",
     answer: "Premium; AI Öğretmen, fotoğraf ve PDF analizi ile gelişmiş çalışma araçlarına erişim sağlar. Anlamadığın sorularda hızlı ve kişisel destek alırsın.",
   },
   {
+    requiresAI: true,
     question: "Premium üyeliğin avantajları nelerdir?",
     answer: "AI destekli konu anlatımı, adım adım soru çözümü, görsel analizi, PDF inceleme ve yeni Premium özelliklere öncelikli erişim sunar.",
   },
   {
+    requiresAI: true,
     question: "AI Öğretmen neler yapabilir?",
     answer: "Konu anlatabilir, soruları çözebilir, yanlışlarını açıklayabilir, yüklediğin görselleri analiz edebilir ve istediğinde mini test hazırlayabilir.",
   },
   {
+    requiresAI: true,
     question: "Fotoğraf analizi nasıl çalışıyor?",
     answer: "Kamera veya galeriden soru görseli yüklediğinde AI Öğretmen görseli inceleyerek soruyu adım adım açıklar.",
   },
   {
+    requiresAI: true,
     question: "PDF analizi nasıl çalışıyor?",
     answer: "Metin içeren PDF dosyaları okunarak analiz edilir. Taranmış PDF'lerde ilgili sayfanın ekran görüntüsünü yüklemek daha iyi sonuç verir.",
   },
   {
+    requiresAI: true,
     question: "AI Öğretmen her cevapta mini test oluşturur mu?",
     answer: "Hayır. Mini test yalnızca açıkça istediğinde hazırlanır.",
   },
   {
+    requiresAI: true,
     question: "Premium üyelik nasıl etkinleşir?",
     answer: "Google Play satın almayı onayladığında Premium özellikler uygulama içinde otomatik olarak açılır.",
   },
   {
+    requiresAI: true,
     question: "Satın alımımı geri yükleyebilir miyim?",
     answer: "Evet. Premium ekranındaki Satın Alımları Geri Yükle seçeneğini kullanabilirsin.",
   },
   {
+    requiresAI: true,
     question: "Premium aboneliğimi iptal edebilir miyim?",
     answer: "Evet. Aboneliğini Google Play Abonelikler bölümünden istediğin zaman iptal edebilirsin.",
   },
   {
+    requiresAI: true,
     question: "Premium satın alma güvenli mi?",
     answer: "Evet. Ödeme Google Play tarafından gerçekleştirilir. KonuTakip kart veya ödeme bilgilerini saklamaz.",
   },
   {
+    requiresAI: true,
     question: "Premium başka cihazda çalışır mı?",
     answer: "Aynı Google Play hesabıyla giriş yapıp Satın Alımları Geri Yükle seçeneğini kullanabilirsin.",
   },
   {
+    requiresAI: true,
     question: "Premium özellikleri internet gerektirir mi?",
     answer: "AI Öğretmen, görsel ve PDF analizi internet gerektirir. Temel konu takip özellikleri çevrimdışı kullanılabilir.",
   },
-];
+].filter((item) => AI_FEATURES_ENABLED || !item.requiresAI);
 
 function FAQItem({ item, index, colors }: {
   item: typeof FAQ_ITEMS[0];

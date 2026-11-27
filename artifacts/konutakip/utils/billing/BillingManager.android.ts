@@ -7,12 +7,12 @@
 
 import Constants from "expo-constants";
 
-import { BillingManager as StubBillingManager } from "./BillingManager";
+import { nativeBillingStub } from "./NativeBillingStub";
 import type { IBillingService } from "./types";
 
 const isExpoGo = Constants.executionEnvironment === "storeClient";
 
-let BillingManagerInstance: IBillingService = StubBillingManager;
+let BillingManagerInstance: IBillingService = nativeBillingStub;
 
 if (!isExpoGo) {
   const { GooglePlayBillingProvider } = require(

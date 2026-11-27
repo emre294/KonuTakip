@@ -37,9 +37,9 @@ function StatSummaryCard({ title, value, sub, color, colors }: {
   colors: ReturnType<typeof import("@/hooks/useColors").useColors>;
 }) {
   return (
-    <View style={[styles.summaryCard, { backgroundColor: colors.card }]}>
+    <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: color + "55" }]}>
       <View style={[styles.summaryDot, { backgroundColor: color + "25" }]}>
-        <View style={[styles.summaryDotInner, { backgroundColor: color }]} />
+        <Feather name={title.startsWith("En Yüksek") ? "trending-up" : title.startsWith("En Düşük") ? "trending-down" : title.startsWith("Toplam") ? "clipboard" : "bar-chart-2"} size={16} color={color} />
       </View>
       <Text style={[styles.summaryValue, { color: colors.foreground }]}>{value}</Text>
       <Text style={[styles.summaryTitle, { color: colors.mutedForeground }]}>{title}</Text>
@@ -107,7 +107,7 @@ function PremiumLineChart({ results, color, label, colors }: {
             key={i}
             x1={PAD.left} y1={gy}
             x2={CHART_W - PAD.right} y2={gy}
-            stroke={colors.border}
+            stroke={colors.premiumGold ? colors.goldBorder : colors.border}
             strokeWidth={1}
             strokeDasharray="4,4"
             opacity={0.7}
@@ -157,7 +157,7 @@ function PremiumLineChart({ results, color, label, colors }: {
               {(isMax || isMin) && (
                 <Circle cx={p.x} cy={p.y} r={r + 5} fill={dotColor} opacity={0.15} />
               )}
-              <Circle cx={p.x} cy={p.y} r={r} fill={dotColor} stroke="#fff" strokeWidth={2} />
+              <Circle cx={p.x} cy={p.y} r={r} fill={dotColor} stroke={colors.premiumGold ? colors.gold : "#fff"} strokeWidth={2} />
               {/* Value label */}
               <SvgText
                 x={p.x}
@@ -474,12 +474,11 @@ const styles = StyleSheet.create({
   pageTitle: { fontSize: 20, fontFamily: "Inter_700Bold" },
   sectionTitle: { fontSize: 17, fontFamily: "Inter_700Bold", marginBottom: 14 },
   summaryGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 20 },
-  summaryCard: {
+  summaryCard: { borderWidth: 1,
     width: (width - 50) / 2, borderRadius: 16, padding: 14, gap: 4,
     shadowColor: "#000", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 2,
   },
   summaryDot: { width: 24, height: 24, borderRadius: 8, alignItems: "center", justifyContent: "center", marginBottom: 4 },
-  summaryDotInner: { width: 8, height: 8, borderRadius: 4 },
   summaryValue: { fontSize: 22, fontFamily: "Inter_700Bold" },
   summaryTitle: { fontSize: 11, fontFamily: "Inter_500Medium" },
   summarySub: { fontSize: 10, fontFamily: "Inter_400Regular" },

@@ -1,1 +1,7 @@
-﻿import React, { createContext, useContext } from 'react'; const PremiumContext = createContext<any>({ isPremium: true, isSubscribed: true, packages: [], products: [], offerings: [] }); export const PremiumProvider = ({ children }: any) => <PremiumContext.Provider value={{ isPremium: true, isSubscribed: true, packages: [], products: [], offerings: [] }}>{children}</PremiumContext.Provider>; export const usePremium = () => ({ isPremium: true, isSubscribed: true, packages: [], products: [], offerings: [] });
+import { useBilling } from "./BillingContext";
+
+export function usePremium() {
+  const billing = useBilling();
+  const isSubscribed = !!billing.expiresAt && Date.parse(billing.expiresAt) > Date.now();
+  return { ...billing, isPremium: isSubscribed, isSubscribed };
+}

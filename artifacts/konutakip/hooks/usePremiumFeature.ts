@@ -1,1 +1,7 @@
-﻿export const usePremiumFeature = () => ({ isPremium: true, hasAccess: true, isSubscribed: true }); export default usePremiumFeature;
+import { usePremium } from "@/contexts/PremiumContext";
+
+export const usePremiumFeature = () => {
+  const { isPremium, isSubscribed } = usePremium();
+  return { isPremium, isSubscribed, hasAccess: isPremium };
+};
+export default usePremiumFeature;

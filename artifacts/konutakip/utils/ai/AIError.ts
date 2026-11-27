@@ -139,7 +139,9 @@ export class AIError extends Error {
       case "NETWORK_ERROR":
         return "Bağlantı hatası. İnternet bağlantını kontrol et.";
       case "AUTH_ERROR":
-        return "AI servisi kimlik doğrulama hatası.";
+        return "Premium erişimini Google Play üzerinden doğrula.";
+      case "FILE_ERROR":
+        return this.message;
       case "INVALID_REQUEST":
         return "Geçersiz istek. Lütfen tekrar dene.";
       case "INVALID_RESPONSE":

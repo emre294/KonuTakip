@@ -17,8 +17,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppProvider, useApp } from "@/contexts/AppContext";
-import { BillingProvider } from "@/contexts/BillingContext";
-import { PremiumProvider } from "@/contexts/PremiumContext";
+import { BillingProvider, useBilling } from "@/contexts/BillingContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { AchievementToast } from "@/components/AchievementToast";
 import {
@@ -57,6 +56,10 @@ function OnboardingGuard() {
 
 
 function AppContent() {
+  const { celebrateAdFree } = useBilling();
+  useEffect(() => {
+    if (celebrateAdFree) router.push("/premium-success");
+  }, [celebrateAdFree]);
   const { newAchievement, clearNewAchievement, updateQuestionNextReviewDate, runWatchdogSync, isLoaded } = useApp();
   const responseListenerRef = useRef<Notifications.EventSubscription | null>(null);
   const receivedListenerRef = useRef<Notifications.EventSubscription | null>(null);
@@ -239,8 +242,7 @@ function AppContent() {
             options={{
               presentation: "fullScreenModal",
               gestureEnabled: false,
-              animation: "fade",
-              contentStyle: { backgroundColor: "#080E1A" },
+              animation: "none",
             }}
           />
         </Stack>
@@ -272,19 +274,17 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
-          <ThemeProvider>
-            <AppProvider>
-              <PremiumProvider>
-                <BillingProvider>
-                  <GestureHandlerRootView style={{ flex: 1 }}>
-                    <KeyboardProvider>
-                      <AppContent />
-                    </KeyboardProvider>
-                  </GestureHandlerRootView>
-                </BillingProvider>
-              </PremiumProvider>
-            </AppProvider>
-          </ThemeProvider>
+          <BillingProvider>
+            <ThemeProvider>
+              <AppProvider>
+                <GestureHandlerRootView style={{ flex: 1 }}>
+                  <KeyboardProvider>
+                    <AppContent />
+                  </KeyboardProvider>
+                </GestureHandlerRootView>
+              </AppProvider>
+            </ThemeProvider>
+          </BillingProvider>
         </QueryClientProvider>
       </ErrorBoundary>
     </SafeAreaProvider>

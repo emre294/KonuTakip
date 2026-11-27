@@ -11,9 +11,9 @@ const envSchema = z.object({
     .string()
     .min(10, "NVIDIA_API_KEY eksik veya geçersiz."),
 
-  NVIDIA_MODEL: z
-    .string()
-    .default("openai/gpt-oss-120b"),
+  NVIDIA_MODEL: z.string().trim().min(1).optional(),
+  NVIDIA_VISION_MODEL: z.string().trim().min(1).optional(),
+  NVIDIA_VISION_API_URL: z.url().optional(),
 
   NVIDIA_API_URL: z
     .string()

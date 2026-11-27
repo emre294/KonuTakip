@@ -55,6 +55,7 @@ export const AIErrorCode = {
   /** Feature is disabled in AIFeatureRegistry */
   FEATURE_DISABLED:        "FEATURE_DISABLED",
   /** Request validation failed */
+  FILE_ERROR:               "FILE_ERROR",
   INVALID_REQUEST:         "INVALID_REQUEST",
   /** Provider returned an unexpected response shape */
   INVALID_RESPONSE:        "INVALID_RESPONSE",

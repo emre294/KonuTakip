@@ -1,3 +1,6 @@
+import { BACKEND_URL } from "@/constants/backend";
+import { AD_FREE_BASE_PLAN_ID, AD_FREE_PRODUCT_ID, LEGACY_AD_FREE_PRODUCT_ID } from "@/constants/ads";
+import { verifyAdFreePurchase } from "./verification/PurchaseVerifier";
 /**
  * GooglePlayBillingProvider — production Google Play Billing implementation.
  *
@@ -354,6 +357,95 @@ export class GooglePlayBillingProvider implements IBillingService {
    * Checks active subscriptions first, falls back to available purchases.
    * Returns true when an active entitlement is found and restored.
    */
+  private adFreeOfferToken: string | undefined;
+  private adFreeCheckoutStartedAt: number | null = null;
+  private adFreeUpdateVersion = 0;
+  private adFreeValidation = new Map<string, ReturnType<typeof verifyAdFreePurchase>>();
+
+  async queryAdFreePrice(): Promise<string | null> {
+    this.adFreeOfferToken = undefined;
+    if (!this._connected) return null;
+    const products = await fetchProducts({ skus: [AD_FREE_PRODUCT_ID], type: "subs" });
+    const product = products?.find((item) => item.id === AD_FREE_PRODUCT_ID);
+    if (!product || product.platform !== "android") return null;
+    const offer = product.subscriptionOfferDetailsAndroid?.find((item) =>
+      item.basePlanId === AD_FREE_BASE_PLAN_ID && !item.offerId && !item.installmentPlanDetails
+    );
+    const phase = offer?.pricingPhases.pricingPhaseList.find((item) =>
+      item.billingPeriod === "P1M" && item.recurrenceMode === 1
+    );
+    if (!phase?.formattedPrice || !offer?.offerToken) return null;
+    this.adFreeOfferToken = offer.offerToken;
+    return phase.formattedPrice;
+  }
+
+  async purchaseAdFree(): Promise<void> {
+    if (this.adFreeCheckoutStartedAt !== null && Date.now() - this.adFreeCheckoutStartedAt < 15 * 60_000) return;
+    const price = await this.queryAdFreePrice();
+    const offerToken = this.adFreeOfferToken;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/billing/ad-free/status`, { signal: controller.signal });
+      if (!price || !offerToken || !response.ok || (await response.json()).available !== true) {
+        throw new Error("Abonelik doğrulaması şu anda kullanılamıyor.");
+      }
+      this.adFreeCheckoutStartedAt = Date.now();
+      await requestPurchase({
+        request: { google: { skus: [AD_FREE_PRODUCT_ID], subscriptionOffers: [{ sku: AD_FREE_PRODUCT_ID, offerToken }] } },
+        type: "subs",
+      });
+    } catch (error) {
+      this.adFreeCheckoutStartedAt = null;
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async restoreAdFree(): Promise<boolean> {
+    if (!this._connected) throw new Error("Google Play bağlantısı kurulamadı.");
+    const version = this.adFreeUpdateVersion;
+    const purchases = (await getAvailablePurchases()).filter((purchase) =>
+      (purchase.productId === AD_FREE_PRODUCT_ID || purchase.productId === LEGACY_AD_FREE_PRODUCT_ID)
+      && purchase.purchaseState === "purchased"
+    );
+    let transientFailure: unknown;
+    for (const purchase of purchases.sort((a, b) =>
+      Number(b.productId === AD_FREE_PRODUCT_ID) - Number(a.productId === AD_FREE_PRODUCT_ID) || b.transactionDate - a.transactionDate
+    )) {
+      try {
+        const entitlement = await this.processAdFree(purchase);
+        if (!entitlement) continue;
+        if (version === this.adFreeUpdateVersion) this._callbacks?.onAdFreeChange?.(entitlement);
+        return true;
+      } catch (error) {
+        transientFailure = error;
+      }
+    }
+    if (transientFailure) throw transientFailure;
+    if (version === this.adFreeUpdateVersion) this._callbacks?.onAdFreeChange?.(null);
+    return false;
+  }
+
+  private async processAdFree(purchase: Purchase) {
+    const mapped = mapIapPurchase(purchase);
+    if (!mapped?.purchaseToken) return null;
+    const token = mapped.purchaseToken;
+    let pending = this.adFreeValidation.get(token);
+    if (!pending) {
+      pending = (async () => {
+        const entitlement = await verifyAdFreePurchase(token, purchase.productId === LEGACY_AD_FREE_PRODUCT_ID);
+        if (entitlement && purchase.productId === LEGACY_AD_FREE_PRODUCT_ID && !mapped.isAcknowledged) {
+          await finishTransaction({ purchase, isConsumable: false });
+        }
+        return entitlement;
+      })().finally(() => this.adFreeValidation.delete(token));
+      this.adFreeValidation.set(token, pending);
+    }
+    return pending;
+  }
+
   async restorePurchases(): Promise<boolean> {
     if (!this._connected) {
       try {
@@ -364,48 +456,44 @@ export class GooglePlayBillingProvider implements IBillingService {
     }
 
     try {
-      // 1. Check active subscriptions (most reliable)
-      const active = await getActiveSubscriptions(ALL_PRODUCT_IDS);
-      const current = active?.filter((sub) => sub.isActive !== false) ?? [];
-      if (current.length > 0) {
-        const sub = current[0];
-        BillingLogger.event("RestoreFound (active subscription)", sub.productId);
+      const available = await getAvailablePurchases();
+      for (const purchase of [...available].sort((a, b) => b.transactionDate - a.transactionDate)) {
+        const mapped = mapIapPurchase(purchase);
+        if (!mapped || mapped.purchaseState !== "purchased" || !ALL_PRODUCT_IDS.includes(mapped.productId as ProductId)) continue;
 
-        const purchase: BillingPurchase = {
+        if (!mapped.isAcknowledged) {
+          const verification = await verifyPurchase(mapped);
+          if (!verification.isValid) {
+            this._callbacks?.onPurchaseError({
+              code: "unknown",
+              message: verification.error ?? "Satın alma doğrulanamadı.",
+            });
+            continue;
+          }
+          await finishTransaction({ purchase, isConsumable: false });
+        }
+        await this._callbacks?.onPurchaseSuccess(mapped);
+        return true;
+      }
+
+      const active = await getActiveSubscriptions(ALL_PRODUCT_IDS);
+      for (const sub of active) {
+        const token = sub.purchaseToken ?? sub.purchaseTokenAndroid;
+        if (sub.isActive === false || !token) continue;
+        await this._callbacks?.onPurchaseSuccess({
           productId: sub.productId,
-          purchaseToken: sub.purchaseToken ?? sub.purchaseTokenAndroid ?? "",
+          purchaseToken: token,
           transactionId: sub.transactionId,
           purchaseTime: sub.transactionDate,
           purchaseState: "purchased",
           isAcknowledged: true,
-        };
-        await this._callbacks?.onPurchaseSuccess(purchase);
+        });
         return true;
       }
 
-      // 2. Fallback: check available purchases
-      const available = await getAvailablePurchases();
-      const relevant = available.filter((p) =>
-        ALL_PRODUCT_IDS.includes(p.productId as ProductId)
-      );
-
-      if (relevant.length === 0) {
-        BillingLogger.log("No purchases to restore");
-        return false;
-      }
-
-      // Use the most recent purchase
-      const latest = [...relevant].sort(
-        (a, b) => b.transactionDate - a.transactionDate
-      )[0];
-      const mapped = mapIapPurchase(latest);
-      if (!mapped || mapped.purchaseState !== "purchased") return false;
-
-      await this._callbacks?.onPurchaseSuccess(mapped);
-      BillingLogger.event("Restored", mapped.productId);
-      return true;
+      return false;
     } catch (err) {
-      BillingLogger.error("restorePurchases failed", err);
+      BillingLogger.error("restorePurchases failed", err instanceof Error ? err.name : undefined);
       return false;
     }
   }
@@ -494,9 +582,13 @@ export class GooglePlayBillingProvider implements IBillingService {
 
         const mapped = mapIapPurchase(purchase);
         if (!mapped) {
-          BillingLogger.warn("Could not map purchase", purchase);
+          BillingLogger.warn("Could not map purchase", purchase.productId);
           return;
         }
+
+        const isAdFree = mapped.productId === AD_FREE_PRODUCT_ID || mapped.productId === LEGACY_AD_FREE_PRODUCT_ID;
+        const checkoutStartedAt = this.adFreeCheckoutStartedAt;
+        if (isAdFree) this.adFreeCheckoutStartedAt = null;
 
         // Pending purchase (e.g. cash payment, parental approval)
         if (mapped.purchaseState === "pending") {
@@ -511,6 +603,17 @@ export class GooglePlayBillingProvider implements IBillingService {
         }
 
         try {
+          if (isAdFree) {
+            const entitlement = await this.processAdFree(purchase);
+            if (!entitlement) throw new Error("Reklamsız satın alma doğrulanamadı.");
+            const newPurchase = entitlement.kind === "subscription" && checkoutStartedAt !== null
+              && Date.parse(entitlement.startedAt ?? "") >= checkoutStartedAt - 60_000
+              && Date.now() - checkoutStartedAt < 15 * 60_000;
+            this.adFreeUpdateVersion += 1;
+            this._callbacks?.onAdFreeChange?.(entitlement, newPurchase);
+            return;
+          }
+
           // 1. Verify purchase
           const verification = await verifyPurchase(mapped);
           if (!verification.isValid) {
@@ -530,7 +633,7 @@ export class GooglePlayBillingProvider implements IBillingService {
           await this._callbacks?.onPurchaseSuccess(mapped);
           BillingLogger.event("PremiumGranted", mapped.productId);
         } catch (err) {
-          BillingLogger.error("Error processing purchase", err);
+          BillingLogger.error("Error processing purchase", err instanceof Error ? err.name : undefined);
           this._callbacks?.onPurchaseError({
             code: "unknown",
             message:
@@ -542,6 +645,7 @@ export class GooglePlayBillingProvider implements IBillingService {
 
     // ── Purchase error listener ──────────────────────────────────────────────
     this._errorListener = purchaseErrorListener((error) => {
+      this.adFreeCheckoutStartedAt = null;
       BillingLogger.error("PurchaseError", {
         code: error.code,
         message: error.message,

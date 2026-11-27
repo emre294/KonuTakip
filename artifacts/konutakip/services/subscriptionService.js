@@ -1,1 +1,4 @@
-﻿export const checkIsPremium = async () => true; export const getPremiumStatus = () => true;
+import { getPurchaseAuthorization } from "../utils/billing/verification/PurchaseVerifier";
+
+export const getPremiumStatus = () => !!getPurchaseAuthorization().Authorization;
+export const checkIsPremium = async () => getPremiumStatus();

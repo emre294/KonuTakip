@@ -2,7 +2,7 @@
   "name": "@workspace/konutakip",
   "version": "0.0.0",
   "private": true,
-  "main": "expo-router/entry",
+  "main": "./App.js",
   "scripts": {
     "dev": "EXPO_PACKAGER_PROXY_URL=https://$REPLIT_EXPO_DEV_DOMAIN EXPO_PUBLIC_DOMAIN=$REPLIT_DEV_DOMAIN EXPO_PUBLIC_REPL_ID=$REPL_ID REACT_NATIVE_PACKAGER_HOSTNAME=$REPLIT_DEV_DOMAIN pnpm exec expo start --localhost --port $PORT",
     "build": "node scripts/build.js",
@@ -68,6 +68,7 @@
     "metro-runtime": "^0.87.0",
     "punycode": "^2.3.1",
     "react": "19.1.0",
+    "react-native-google-mobile-ads": "^17.4.0",
     "react-native-iap": "^15.5.2",
     "react-native-katex": "^1.3.0",
     "react-native-linear-gradient": "^2.8.3",

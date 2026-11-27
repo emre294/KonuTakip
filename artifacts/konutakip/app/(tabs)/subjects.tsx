@@ -1,4 +1,6 @@
-﻿import { Feather, Ionicons } from "@expo/vector-icons";
+import { StudyBanner } from "@/components/StudyBanner";
+import { LinearGradient } from "expo-linear-gradient";
+import { Feather, Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useCallback, useMemo, useState, useEffect } from "react";
 import {
@@ -16,7 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "@/contexts/AppContext";
 import { AYT_SUBJECTS_BY_FIELD, FIELD_LABELS, Subject, TYT_SUBJECTS } from "@/data/subjects";
 import { useColors } from "@/hooks/useColors";
-import { getSubjectProgressUnits } from "@/utils/progress/curriculumProgress";
+import { getSubjectProgressUnits, getSubjectsProgressUnits } from "@/utils/progress/curriculumProgress";
 
 interface ReminderModalProps {
   visible: boolean;
@@ -405,6 +407,15 @@ export default function SubjectsScreen() {
   const aytSubjects = useMemo(() => profile ? AYT_SUBJECTS_BY_FIELD[profile.studyField] ?? [] : [], [profile]);
   const fieldLabel = useMemo(() => profile ? FIELD_LABELS[profile.studyField] : "AYT", [profile]);
 
+  const [bannerPlacement, setBannerPlacement] = useState<"tyt" | "ayt">("tyt");
+  const [tytOpen, setTytOpen] = useState(true);
+  const [aytOpen, setAytOpen] = useState(true);
+  const tytProgress = useMemo(() => getSubjectsProgressUnits(TYT_SUBJECTS, topicCompletion, subtopicCompletion), [topicCompletion, subtopicCompletion]);
+  const aytProgress = useMemo(() => getSubjectsProgressUnits(aytSubjects, topicCompletion, subtopicCompletion), [aytSubjects, topicCompletion, subtopicCompletion]);
+  const openReminder = useCallback((topicId: string, topicName: string, subjectName: string) => {
+    setReminderModal({ topicId, topicName, subjectName });
+  }, []);
+
   const [reminderModal, setReminderModal] = useState<{
     topicId: string; topicName: string; subjectName: string;
   } | null>(null);
@@ -412,6 +423,10 @@ export default function SubjectsScreen() {
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
   const botPad = insets.bottom + (Platform.OS === "web" ? 34 : 0) + 90;
 
+  const sections = [
+    { key: "TYT", title: "TYT — Temel Yeterlilik", subjects: TYT_SUBJECTS, progress: tytProgress, open: tytOpen, setOpen: setTytOpen, colors: ["#286FF1", "#1547B9"] as const },
+    { key: "AYT", title: `AYT — ${fieldLabel}`, subjects: aytSubjects, progress: aytProgress, open: aytOpen, setOpen: setAytOpen, colors: ["#783BF2", "#4D19BD"] as const },
+  ];
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
@@ -424,49 +439,33 @@ export default function SubjectsScreen() {
           <Text style={[styles.pageSubtitle, { color: colors.mutedForeground }]}>Tamamladığın konuları işaretle ve çözdüğün soru sayısını gir</Text>
         </View>
 
-        {/* TYT Section */}
-        <View style={[styles.examHeader, { backgroundColor: "#2563EB", marginTop: 12 }]}>
-          <Text style={[styles.examTitle, { color: "#fff" }]}>TYT — Temel Yeterlilik</Text>
-        </View>
-        <View style={styles.subjectsGroup}>
-          {TYT_SUBJECTS.map((s) => (
-            <SubjectCard
-              key={s.id}
-              subject={s}
-              topicCompletion={topicCompletion}
-              subtopicCompletion={subtopicCompletion}
-              topicSolvedQuestions={topicSolvedQuestions}
-              topicReminders={topicReminders}
-              onToggle={toggleTopic}
-              onToggleSubtopic={toggleSubtopic}
-              onSetSolved={setTopicSolvedQuestion}
-              onBellPress={(tid, tname, sname) => setReminderModal({ topicId: tid, topicName: tname, subjectName: sname })}
-              colors={colors}
-            />
-          ))}
-        </View>
-
-        {/* AYT Section */}
-        <View style={[styles.examHeader, { backgroundColor: "#7C3AED", marginTop: 20 }]}>
-          <Text style={[styles.examTitle, { color: "#fff" }]}>{`AYT — ${fieldLabel}`}</Text>
-        </View>
-        <View style={styles.subjectsGroup}>
-          {aytSubjects.map((s) => (
-            <SubjectCard
-              key={s.id}
-              subject={s}
-              topicCompletion={topicCompletion}
-              subtopicCompletion={subtopicCompletion}
-              topicSolvedQuestions={topicSolvedQuestions}
-              topicReminders={topicReminders}
-              onToggle={toggleTopic}
-              onToggleSubtopic={toggleSubtopic}
-              onSetSolved={setTopicSolvedQuestion}
-              onBellPress={(tid, tname, sname) => setReminderModal({ topicId: tid, topicName: tname, subjectName: sname })}
-              colors={colors}
-            />
-          ))}
-        </View>
+        {sections.map((section) => (
+          <View key={section.key}>
+            <TouchableOpacity onPress={() => {
+              setBannerPlacement(section.key === "TYT" ? "tyt" : "ayt");
+              section.setOpen(!section.open);
+            }} accessibilityRole="button" accessibilityState={{ expanded: section.open }}>
+              <LinearGradient colors={section.colors} style={[styles.examHeader, colors.premiumGold && { borderWidth: 1, borderColor: colors.goldBorder }, { marginTop: 12, flexDirection: "row", alignItems: "center" }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.examTitle, { color: "#FFF" }]}>{section.title}</Text>
+                  <Text style={{ color: "#E9EFFF", marginTop: 5 }}>{section.progress.completed}/{section.progress.total} konu · %{section.progress.percentage} · {section.progress.total - section.progress.completed} kaldı</Text>
+                </View>
+                <Feather name={section.open ? "chevron-up" : "chevron-down"} size={21} color="#FFF" />
+              </LinearGradient>
+            </TouchableOpacity>
+            {section.open && (
+              <View style={styles.subjectsGroup}>
+                {section.subjects.map((subject) => (
+                  <SubjectCard key={subject.id} subject={subject} topicCompletion={topicCompletion}
+                    subtopicCompletion={subtopicCompletion} topicSolvedQuestions={topicSolvedQuestions}
+                    topicReminders={topicReminders} onToggle={toggleTopic} onToggleSubtopic={toggleSubtopic}
+                    onSetSolved={setTopicSolvedQuestion} onBellPress={openReminder} colors={colors} />
+                ))}
+              </View>
+            )}
+          </View>
+        ))}
+        {!reminderModal && <StudyBanner placement={bannerPlacement} />}
       </ScrollView>
 
       {reminderModal && (

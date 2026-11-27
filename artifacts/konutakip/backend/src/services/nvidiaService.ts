@@ -1,11 +1,10 @@
+import { solveSimpleLinearQuestion } from "./simpleLinearQuestion.js";
+import { AsyncLocalStorage } from "node:async_hooks";
+import type { RequestHandler } from "express";
+import { env } from "../config/env.js";
 import axios, { AxiosError } from "axios";
-import { createRequire } from "node:module";
+import { renderPdfQuestion } from "./pdfQuestion.js";
 import https from "node:https";
-const require = createRequire(import.meta.url);
-
-const pdfParse = require("pdf-parse/lib/pdf-parse.js") as (
-  dataBuffer: Buffer,
-) => Promise<{ text: string }>;
 import { SYSTEM_PROMPT } from "../prompts.js";
 
 type ChatMessage = {
@@ -18,6 +17,9 @@ export type NvidiaRequestOptions = {
   topP?: number;
   maxTokens?: number;
   allowReasoningValidationFallback?: boolean;
+  pdfPage?: number;
+  systemInstructions?: string;
+  requireImageExplanation?: boolean;
 };
 
 export type NvidiaAttachment = {
@@ -52,21 +54,29 @@ type NvidiaResponse = {
   };
 };
 
-const NVIDIA_API_URL =
-  process.env.NVIDIA_API_URL ??
-  "https://integrate.api.nvidia.com/v1/chat/completions";
+const HOSTED_API = "https://integrate.api.nvidia.com/v1/chat/completions";
+const NVIDIA_API_URL = env.NVIDIA_API_URL;
+const NVIDIA_VISION_API_URL = env.NVIDIA_VISION_API_URL ?? NVIDIA_API_URL;
+const TEXT_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
+const VISION_MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning";
 
-const NVIDIA_TEXT_MODEL =
-  process.env.NVIDIA_MODEL ??
-  "openai/gpt-oss-120b";
+// Hosted deployments with the old environment still resolve to a supported model.
+export const NVIDIA_TEXT_MODEL = NVIDIA_API_URL === HOSTED_API && env.NVIDIA_MODEL === "openai/gpt-oss-120b"
+  ? TEXT_MODEL : env.NVIDIA_MODEL ?? TEXT_MODEL;
 
-const NVIDIA_VISION_MODEL =
-  process.env.NVIDIA_VISION_MODEL ??
-  "nvidia/llama-3.1-nemotron-nano-vl-8b-v1";
+export const NVIDIA_VISION_MODEL = NVIDIA_VISION_API_URL === HOSTED_API &&
+  ["nvidia/llama-3.1-nemotron-nano-vl-8b-v1", "nvidia/nemotron-nano-12b-v2-vl"].includes(env.NVIDIA_VISION_MODEL ?? "")
+  ? VISION_MODEL : env.NVIDIA_VISION_MODEL ?? VISION_MODEL;
 
 const REQUEST_TIMEOUT_MS = 60_000;
-const MAX_PDF_BYTES = 8 * 1024 * 1024;
-const MAX_PDF_TEXT_LENGTH = 50_000;
+const requestSignals = new AsyncLocalStorage<AbortSignal>();
+
+export const aiRequestDeadline: RequestHandler = (request, response, next) => {
+  const disconnected = new AbortController();
+  response.once("close", () => disconnected.abort());
+  const timeout = request.path === "/" ? 55_000 : 95_000;
+  requestSignals.run(AbortSignal.any([disconnected.signal, AbortSignal.timeout(timeout)]), next);
+};
 
 function extractValidationVerdict(
   reasoning: string,
@@ -116,90 +126,32 @@ function normalizeModelAnswer(value: string): string {
 
 const nvidiaHttpsAgent = new https.Agent({
   family: 4,
-  keepAlive: false,
+  keepAlive: true,
 });
-
-async function extractPdfText(
-  attachment: NvidiaAttachment,
-): Promise<string> {
-  if (!attachment.base64) {
-    throw new Error(`${attachment.fileName} dosyasının içeriği okunamadı.`);
-  }
-
-  const buffer = Buffer.from(attachment.base64, "base64");
-
-  if (buffer.length > MAX_PDF_BYTES) {
-    throw new Error("PDF dosyası en fazla 8 MB olabilir.");
-  }
-
-  const parsed = await pdfParse(buffer);
-  const text = parsed.text.trim();
-
-  if (!text) {
-    throw new Error(
-      "PDF içinden metin okunamadı. Taranmış PDF ise ilgili sayfanın ekran görüntüsünü yükle.",
-    );
-  }
-
-  return text.slice(0, MAX_PDF_TEXT_LENGTH);
-}
 
 async function buildUserContent(
   message: string,
   attachments: NvidiaAttachment[],
+  pdfPage: number,
 ): Promise<string | Array<NvidiaTextContent | NvidiaImageContent>> {
-  if (attachments.length === 0) {
-    return message;
-  }
+  const attachment = attachments[0];
+  if (!attachment?.base64) return message;
 
-  const pdfTexts: string[] = [];
+  const document = attachment.kind === "pdf"
+    ? await renderPdfQuestion(Buffer.from(attachment.base64, "base64"), pdfPage)
+    : null;
 
-  for (const attachment of attachments) {
-    if (attachment.kind === "pdf") {
-      const pdfText = await extractPdfText(attachment);
+  const source = document
+    ? `Kaynak: PDF, sayfa ${pdfPage}/${document.pages}. Cevapta sayfayı belirt.` +
+      (document.text ? `\nSayfadan çıkarılan metin (sorunun içeriği):\n${document.text}` : "")
+    : "Kaynak: Kullanıcının soru fotoğrafı.";
 
-      pdfTexts.push(
-        `PDF DOSYASI: ${attachment.fileName}\n\n${pdfText}`,
-      );
-    }
-  }
-
-  const combinedText = [
-    message,
-    ...pdfTexts,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-
-  const images = attachments.filter(
-    (attachment) => attachment.kind === "image",
-  );
-
-  if (images.length === 0) {
-    return combinedText;
-  }
-
-  const content: Array<NvidiaTextContent | NvidiaImageContent> = [
-    {
-      type: "text",
-      text: combinedText,
-    },
+  return [
+    { type: "text", text: `${message}\n\n${source}` },
+    { type: "image_url", image_url: {
+      url: `data:${document ? "image/jpeg" : attachment.mimeType};base64,${document?.base64 ?? attachment.base64}`,
+    } },
   ];
-
-  for (const attachment of images) {
-    if (!attachment.base64) {
-      throw new Error(`${attachment.fileName} görseli okunamadı.`);
-    }
-
-    content.push({
-      type: "image_url",
-      image_url: {
-        url: `data:${attachment.mimeType};base64,${attachment.base64}`,
-      },
-    });
-  }
-
-  return content;
 }
 
 export async function askNvidia(
@@ -208,15 +160,32 @@ export async function askNvidia(
   attachments: NvidiaAttachment[] = [],
   options: NvidiaRequestOptions = {},
 ): Promise<string> {
-  const apiKey = process.env.NVIDIA_API_KEY?.trim();
+  const signal = requestSignals.getStore();
+  throwIfCancelled(signal);
+  const userContent = await buildUserContent(message, attachments, options.pdfPage ?? 1);
+  return requestNvidia(userContent, history, attachments.length > 0, options, signal);
+}
+
+function throwIfCancelled(signal?: AbortSignal) {
+  if (signal?.aborted) {
+    throw Object.assign(new Error("AI yanıt süresi doldu."), { status: 504 });
+  }
+}
+
+async function requestNvidia(
+  userContent: string | Array<NvidiaTextContent | NvidiaImageContent>,
+  history: ChatMessage[],
+  hasImage: boolean,
+  options: NvidiaRequestOptions,
+  signal?: AbortSignal,
+  canRetry = true,
+): Promise<string> {
+  throwIfCancelled(signal);
+  const apiKey = env.NVIDIA_API_KEY.trim();
 
   if (!apiKey) {
     throw new Error("NVIDIA_API_KEY tanımlı değil.");
   }
-
-  const hasImage = attachments.some(
-    (attachment) => attachment.kind === "image",
-  );
 
   const model = hasImage
     ? NVIDIA_VISION_MODEL
@@ -224,18 +193,18 @@ export async function askNvidia(
 
   try {
     const response = await axios.post<NvidiaResponse>(
-      NVIDIA_API_URL,
+      hasImage ? NVIDIA_VISION_API_URL : NVIDIA_API_URL,
       {
         model,
         messages: [
           {
             role: "system",
-            content: SYSTEM_PROMPT,
+            content: options.systemInstructions ?? SYSTEM_PROMPT,
           },
           ...history.slice(-8),
           {
             role: "user",
-            content: await buildUserContent(message, attachments),
+            content: userContent,
           },
         ],
         temperature: options.temperature ?? 0.55,
@@ -250,6 +219,7 @@ export async function askNvidia(
           Accept: "application/json",
         },
         timeout: REQUEST_TIMEOUT_MS,
+        signal,
         proxy: false,
         httpsAgent: nvidiaHttpsAgent,
         maxBodyLength: 25 * 1024 * 1024,
@@ -264,21 +234,49 @@ export async function askNvidia(
         ? normalizeModelAnswer(rawAnswer)
         : "";
 
-    if (
-      answer &&
-      choice?.finish_reason !== "length"
-    ) {
-      return answer;
+    if (answer && choice?.finish_reason !== "length") {
+      const withoutFormatting = answer.replace(/[\s*#`_]/gu, "");
+      const asksForExplanation = options.requireImageExplanation && Array.isArray(userContent);
+      const missingExplanation = asksForExplanation && withoutFormatting.length < 40;
+      if (!missingExplanation) return answer;
+
+      if (canRetry && Array.isArray(userContent)) {
+        try {
+          const media = userContent.filter((part) => part.type === "image_url");
+          const transcription = await requestNvidia([
+            { type: "text", text: "Görseldeki sorunun metnini, formüllerini ve seçeneklerini aynen yaz." },
+            ...media,
+            { type: "text", text: "Yalnızca görselin transkripsiyonunu istiyorum. Soruyu çözme. Görünen tüm seçenekleri yaz. Okunmayan yeri [okunmuyor] diye belirt." },
+          ], [], true, {
+            systemInstructions: "Bir görüntüden soru metni çıkar. Soru ve seçenekleri aynen yaz. Yanıt verme.",
+            maxTokens: 1024,
+            temperature: 0.05,
+          }, signal, false);
+
+          if (transcription.replace(/\s/gu, "").length >= 20 && transcription !== answer) {
+            const exact = solveSimpleLinearQuestion(transcription);
+            if (exact) return exact;
+            const instruction = userContent.filter((part) => part.type === "text").map((part) => part.text).join("\n");
+            return requestNvidia(
+              `${instruction}\n\nGörüntüden okunan soru verisi:\n${transcription}\n\nBu veriyi çöz. Görseldeki formül, birim veya seçenek okunmadıysa tahmin yürütme.`,
+              [], false, { maxTokens: 1800, temperature: 0.15 }, signal, false,
+            );
+          }
+        } catch {
+          throwIfCancelled(signal);
+        }
+      }
+      return `${answer}\n\nGörselden adımlı açıklama doğrulanamadı. Sorunun metnini de yazarsan çözümü adım adım kontrol edebilirim.`;
     }
 
     if (
-      choice?.finish_reason === "length" &&
-      (options.maxTokens ?? 0) < 8192
+      canRetry && choice?.finish_reason === "length" &&
+      (options.maxTokens ?? 4096) < 8192
     ) {
-      return askNvidia(
-        message,
+      return requestNvidia(
+        userContent,
         history,
-        attachments,
+        hasImage,
         {
           ...options,
           temperature: Math.min(
@@ -291,6 +289,8 @@ export async function askNvidia(
           ),
           maxTokens: 8192,
         },
+        signal,
+        false,
       );
     }
 
@@ -319,17 +319,19 @@ export async function askNvidia(
       }
     }
 
-    if ((options.maxTokens ?? 0) < 4096) {
-      return askNvidia(
-        message,
+    if (canRetry && !hasImage && (options.maxTokens ?? 4096) < 4096) {
+      return requestNvidia(
+        userContent,
         history,
-        attachments,
+        hasImage,
         {
           ...options,
           temperature: Math.min(options.temperature ?? 0.3, 0.3),
           topP: Math.min(options.topP ?? 0.8, 0.8),
           maxTokens: 4096,
         },
+        signal,
+        false,
       );
     }
 
@@ -339,16 +341,18 @@ export async function askNvidia(
         : "NVIDIA yanıt üretti ancak cevap metni boş geldi.",
     );
   } catch (error) {
+    throwIfCancelled(signal);
     if (axios.isAxiosError(error)) {
       const axiosError = error as AxiosError<NvidiaResponse>;
 
       if (axiosError.code === "ECONNABORTED") {
-        throw new Error(
-          `NVIDIA API isteği ${REQUEST_TIMEOUT_MS / 1000} saniyede zaman aşımına uğradı.`,
-        );
+        throw Object.assign(new Error("AI yanıt süresi doldu."), { status: 504 });
       }
 
       const status = axiosError.response?.status;
+      if (status === 429) {
+        throw Object.assign(new Error("AI sağlayıcısı şu anda yoğun."), { status: 429 });
+      }
       const apiMessage =
         axiosError.response?.data?.error?.message ??
         axiosError.message;

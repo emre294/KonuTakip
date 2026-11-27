@@ -1,14 +1,15 @@
+import { AI_FEATURES_ENABLED } from "@/constants/features";
 /**
- * AI Teacher screen â€” ChatGPT-style conversational AI tutor.
+ * AI Teacher screen — ChatGPT-style conversational AI tutor.
  *
  * Architecture:
- *  â€¢ PremiumGate wraps the entire feature â€” free users see the locked state.
- *  â€¢ Messages are stored in local component state (session only).
- *  â€¢ All AI calls go through AIManager.teachTopic() â€” no direct provider imports.
- *  â€¢ Swapping the provider in AIManager is the only change needed for real AI.
+ *  • PremiumGate wraps the entire feature — free users see the locked state.
+ *  • Messages are stored in local component state (session only).
+ *  • All AI calls go through AIManager.teachTopic() — no direct provider imports.
+ *  • Swapping the provider in AIManager is the only change needed for real AI.
  *
  * Layout:
- *   Header â†’ ScrollView (empty state | messages) â†’ Input bar
+ *   Header → ScrollView (empty state | messages) → Input bar
  */
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -16,14 +17,14 @@ import { Feather } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
-import { router, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
   Alert,
   Platform,
-  ScrollView,
+  FlatList,
   StyleSheet,
   Text,
   TextInput,
@@ -56,7 +57,7 @@ import { AIError, AIManager } from "@/utils/ai";
 import type { AITeacherResponse } from "@/utils/ai";
 import { PremiumFeature } from "@/utils/premium";
 
-// â”€â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Types ────────────────────────────────────────────────────────────────────
 
 type MatchedCurriculumContext = {
   examType: "TYT" | "AYT";
@@ -284,11 +285,11 @@ interface ChatMessage {
   content: string;
   timestamp: Date;
   isError?: boolean;
-  /** Original user text â€” used for retry on error messages */
+  /** Original user text — used for retry on error messages */
   retryText?: string;
 }
 
-// â”€â”€â”€ Constants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Constants ────────────────────────────────────────────────────────────────
 
 const SUGGESTIONS = [
   "Parabol nedir?",
@@ -342,7 +343,7 @@ function serializeTeacherMessages(messages: ChatMessage[]): string {
   );
 }
 
-// â”€â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatTime(date: Date): string {
   return date.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
@@ -350,7 +351,7 @@ function formatTime(date: Date): string {
 
 /**
  * The real AI response lands in `res.summary` as a raw Markdown string.
- * We display it directly â€” the Markdown renderer handles all formatting.
+ * We display it directly — the Markdown renderer handles all formatting.
  */
 function normalizeAIText(value: string): string {
   let result = value
@@ -364,23 +365,23 @@ function normalizeAIText(value: string): string {
 
   result = result
     .replace(/\\frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, "($1)/($2)")
-    .replace(/\\sqrt\s*\{([^{}]+)\}/g, "âˆš($1)")
+    .replace(/\\sqrt\s*\{([^{}]+)\}/g, "√($1)")
     .replace(/\\lim_\{([^{}]+)\}/g, "limit ($1)")
     .replace(/\\lim/g, "limit")
     .replace(/\\text\s*\{([^{}]+)\}/g, "$1")
     .replace(/\\boxed\s*\{([^{}]+)\}/g, "$1")
     .replace(/\\overline\s*\{([^{}]+)\}/g, "$1")
     .replace(/\\left|\\right/g, "")
-    .replace(/\\cdot|\\times/g, "Ã—")
-    .replace(/\\div/g, "Ã·")
-    .replace(/\\neq/g, "â‰ ")
-    .replace(/\\leq?/g, "â‰¤")
-    .replace(/\\geq?/g, "â‰¥")
-    .replace(/\\to/g, "â†’")
-    .replace(/\\Delta/g, "Î”")
+    .replace(/\\cdot|\\times/g, "×")
+    .replace(/\\div/g, "÷")
+    .replace(/\\neq/g, "≠")
+    .replace(/\\leq?/g, "≤")
+    .replace(/\\geq?/g, "≥")
+    .replace(/\\to/g, "→")
+    .replace(/\\Delta/g, "Δ")
     .replace(/\\pi/g, "Ï€")
-    .replace(/\\pm/g, "Â±")
-    .replace(/\\infty/g, "âˆž")
+    .replace(/\\pm/g, "±")
+    .replace(/\\infty/g, "∞")
     .replace(/\\begin\{[^}]+\}|\\end\{[^}]+\}/g, "")
     .replace(/\\qquad|\\quad/g, " ")
     .replace(/\\\\/g, "\n")
@@ -388,17 +389,17 @@ function normalizeAIText(value: string): string {
     .replace(/&/g, " ");
 
   const superscripts: Record<string, string> = {
-    "0": "â°",
-    "1": "Â¹",
-    "2": "Â²",
-    "3": "Â³",
-    "4": "â´",
-    "5": "âµ",
-    "6": "â¶",
-    "7": "â·",
-    "8": "â¸",
-    "9": "â¹",
-    "-": "â»",
+    "0": "⁰",
+    "1": "¹",
+    "2": "²",
+    "3": "³",
+    "4": "⁴",
+    "5": "⁵",
+    "6": "⁶",
+    "7": "⁷",
+    "8": "⁸",
+    "9": "⁹",
+    "-": "⁻",
   };
 
   result = result.replace(
@@ -442,7 +443,7 @@ function formatAIResponse(res: AITeacherResponse): string {
   return normalized;
 }
 
-// â”€â”€â”€ Typing indicator â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Typing indicator ─────────────────────────────────────────────────────────
 
 function TypingDot({
   delay,
@@ -525,7 +526,7 @@ function TypingIndicator({
   );
 }
 
-// â”€â”€â”€ Message bubble â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Message bubble ───────────────────────────────────────────────────────────
 
 function UserBubble({
   message,
@@ -780,7 +781,7 @@ function AIBubble({
   );
 }
 
-// â”€â”€â”€ Empty state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Empty state ──────────────────────────────────────────────────────────────
 
 function EmptyState({
   colors,
@@ -830,7 +831,16 @@ function EmptyState({
   );
 }
 
-// â”€â”€â”€ Main content (inside PremiumGate) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Main content (inside PremiumGate) ───────────────────────────────────────
+
+type TeacherAttachment = {
+  kind: "image" | "pdf";
+  uri: string;
+  mimeType: string;
+  fileName: string;
+  base64: string;
+};
+const MAX_ATTACHMENT_BASE64 = Math.ceil(8 * 1024 * 1024 / 3) * 4;
 
 function AITeacherContent() {
   const colors = useColors();
@@ -843,16 +853,10 @@ function AITeacherContent() {
   const [inputText, setInputText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-const [selectedAttachments, setSelectedAttachments] = useState<
-  {
-    kind: "image" | "pdf";
-    uri: string;
-    mimeType: string;
-    fileName: string;
-    base64: string;
-  }[]
->([]);
-  const scrollRef = useRef<ScrollView>(null);
+  const [selectedAttachments, setSelectedAttachments] = useState<TeacherAttachment[]>([]);
+  const pendingRequest = useRef(false);
+  const failedRequest = useRef<{ text: string; attachments: TeacherAttachment[] } | null>(null);
+  const scrollRef = useRef<FlatList<ChatMessage>>(null);
   const inputRef = useRef<TextInput>(null);
   useEffect(() => {
     let active = true;
@@ -911,22 +915,25 @@ const [selectedAttachments, setSelectedAttachments] = useState<
   }, [messages, isLoading]);
 
   const sendMessage = useCallback(
-    async (text: string) => {
+    async (text: string, retryAttachments?: TeacherAttachment[]) => {
       const trimmed = text.trim();
-      const attachmentsToSend = [...selectedAttachments];
+      const attachmentsToSend = retryAttachments ?? selectedAttachments;
 
-      if ((!trimmed && attachmentsToSend.length === 0) || isLoading) return;
+      if (!isHistoryLoaded || (!trimmed && attachmentsToSend.length === 0) || pendingRequest.current) return;
+      pendingRequest.current = true;
+      failedRequest.current = null;
+      setMessages((prev) => prev.map((entry) => entry.retryText ? { ...entry, retryText: undefined } : entry));
 
       const userMsg: ChatMessage = {
         id: `user_${Date.now()}`,
         role: "user",
         content:
           trimmed ||
-          attachmentsToSend.map((item) => `ðŸ“Ž ${item.fileName}`).join("\n"),
+          attachmentsToSend.map((item) => `📎 ${item.fileName}`).join("\n"),
         timestamp: new Date(),
       };
 
-      setMessages((prev) => [...prev, userMsg]);
+      setMessages((prev) => [...prev, userMsg].slice(-AI_TEACHER_MAX_MESSAGES));
       setInputText("");
       setSelectedAttachments([]);
       setIsLoading(true);
@@ -936,13 +943,12 @@ const [selectedAttachments, setSelectedAttachments] = useState<
             .slice(-10)
             .map((message) => {
               const speaker =
-                message.role === "user" ? "Ã–ÄŸrenci" : "AI Ã–ÄŸretmen";
+                message.role === "user" ? "Öğrenci" : "AI Öğretmen";
 
               return `${speaker}: ${message.content}`;
             })
             .join("\n\n");
 
-          const studentName = profile?.name?.trim() || "Ã–ÄŸrenci";
 
           const curriculumContext =
             buildCurriculumContext(
@@ -961,16 +967,14 @@ const [selectedAttachments, setSelectedAttachments] = useState<
             );
 
           const contextualQuestion = [
-            `Ã–ÄŸrencinin adÄ±: ${studentName}`,
             curriculumPrompt,
             recentConversation
-              ? `Ã–nceki konuÅŸma:\n${recentConversation}`
+              ? `Önceki konuşma:\n${recentConversation}`
               : "",
             `Yeni istek: ${
               trimmed ||
-              "YÃ¼klenen soru veya dosyayÄ± analiz et, adÄ±m adÄ±m Ã§Ã¶z ve aÃ§Ä±kla."
+              "Yüklenen soru veya dosyayı analiz et, adım adım çöz ve açıkla."
             }`,
-            "Ã–ÄŸrencinin adÄ±nÄ± her cevapta tekrar etme. YalnÄ±zca doÄŸal ve gerekli olduÄŸunda kullan.",
           ]
             .filter(Boolean)
             .join("\n\n");
@@ -1011,12 +1015,13 @@ const [selectedAttachments, setSelectedAttachments] = useState<
         setMessages((prev) => [...prev, aiMsg]);
 
         // Announce to screen readers
-        AccessibilityInfo.announceForAccessibility("AI yanÄ±tÄ± hazÄ±r");
+        AccessibilityInfo.announceForAccessibility("AI yanıtı hazır");
       } catch (err) {
+        failedRequest.current = { text: trimmed, attachments: attachmentsToSend };
         const userMessage =
           err instanceof AIError
             ? err.toUserMessage()
-            : "YanÄ±t alÄ±namadÄ±.";
+            : err instanceof Error ? err.message : "Yanıt alınamadı.";
 
         const errorMsg: ChatMessage = {
           id: `err_${Date.now()}`,
@@ -1024,17 +1029,17 @@ const [selectedAttachments, setSelectedAttachments] = useState<
           content: userMessage,
           timestamp: new Date(),
           isError: true,
-          retryText: trimmed,
+          retryText: trimmed || "Dosyayı yeniden gönder",
         };
         setMessages((prev) => [...prev, errorMsg]);
       } finally {
+        pendingRequest.current = false;
         setIsLoading(false);
       }
     },
     [
-      isLoading,
+      isHistoryLoaded,
       messages,
-      profile?.name,
       profile?.studyField,
       selectedAttachments,
     ]
@@ -1052,7 +1057,8 @@ const [selectedAttachments, setSelectedAttachments] = useState<
     (text: string) => {
       // Remove the error message and resend
       setMessages((prev) => prev.filter((m) => !m.isError));
-      sendMessage(text);
+      const failed = failedRequest.current;
+      void sendMessage(failed?.text ?? text, failed?.attachments ?? []);
     },
     [sendMessage]
   );
@@ -1062,8 +1068,8 @@ const [selectedAttachments, setSelectedAttachments] = useState<
 
     if (!permission.granted) {
       Alert.alert(
-        "Kamera Ä°zni Gerekli",
-        "Soru fotoÄŸrafÄ± Ã§ekebilmek iÃ§in kamera izni vermelisin."
+        "Kamera İzni Gerekli",
+        "Soru fotoğrafı çekebilmek için kamera izni vermelisin."
       );
       return;
     }
@@ -1078,7 +1084,12 @@ const [selectedAttachments, setSelectedAttachments] = useState<
       const image = result.assets[0];
 
       if (!image.base64) {
-        Alert.alert("Hata", "FotoÄŸraf okunamadÄ±.");
+        Alert.alert("Hata", "Fotoğraf okunamadı.");
+        return;
+      }
+
+      if (image.base64.length > MAX_ATTACHMENT_BASE64) {
+        Alert.alert("Dosya çok büyük", "En fazla 8 MB yükleyebilirsin.");
         return;
       }
 
@@ -1086,27 +1097,17 @@ const [selectedAttachments, setSelectedAttachments] = useState<
         {
           kind: "image",
           uri: image.uri,
-          mimeType: image.mimeType ?? "image/jpeg",
+          mimeType: "image/jpeg",
           fileName: image.fileName ?? `kamera-${Date.now()}.jpg`,
           base64: image.base64,
         },
       ]);
 
-      setInputText("Bu soru fotoÄŸrafÄ±nÄ± adÄ±m adÄ±m Ã§Ã¶z ve aÃ§Ä±kla.");
+      setInputText("Bu soru fotoğrafını adım adım çöz ve açıkla.");
     }
   }, []);
 
   const openGallery = useCallback(async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-    if (!permission.granted) {
-      Alert.alert(
-        "Galeri Ä°zni Gerekli",
-        "Galeriden soru seÃ§ebilmek iÃ§in fotoÄŸraf izni vermelisin."
-      );
-      return;
-    }
-
     const result = await ImagePicker.launchImageLibraryAsync({
       quality: 0.8,
       allowsEditing: false,
@@ -1118,7 +1119,12 @@ const [selectedAttachments, setSelectedAttachments] = useState<
       const image = result.assets[0];
 
       if (!image.base64) {
-        Alert.alert("Hata", "GÃ¶rsel okunamadÄ±.");
+        Alert.alert("Hata", "Görsel okunamadı.");
+        return;
+      }
+
+      if (image.base64.length > MAX_ATTACHMENT_BASE64) {
+        Alert.alert("Dosya çok büyük", "En fazla 8 MB yükleyebilirsin.");
         return;
       }
 
@@ -1126,19 +1132,19 @@ const [selectedAttachments, setSelectedAttachments] = useState<
         {
           kind: "image",
           uri: image.uri,
-          mimeType: image.mimeType ?? "image/jpeg",
+          mimeType: "image/jpeg",
           fileName: image.fileName ?? `galeri-${Date.now()}.jpg`,
           base64: image.base64,
         },
       ]);
 
-      setInputText("Bu soru gÃ¶rselini adÄ±m adÄ±m Ã§Ã¶z ve aÃ§Ä±kla.");
+      setInputText("Bu soru görselini adım adım çöz ve açıkla.");
     }
   }, []);
 
   const openDocument = useCallback(async () => {
     const result = await DocumentPicker.getDocumentAsync({
-      type: ["application/pdf", "image/*"],
+      type: ["application/pdf", "image/jpeg", "image/png"],
       copyToCacheDirectory: true,
       multiple: false,
     });
@@ -1147,7 +1153,7 @@ const [selectedAttachments, setSelectedAttachments] = useState<
       const document = result.assets[0];
 
       if (document.size && document.size > 8 * 1024 * 1024) {
-        Alert.alert("Dosya Ã‡ok BÃ¼yÃ¼k", "En fazla 8 MB dosya yÃ¼kleyebilirsin.");
+        Alert.alert("Dosya Çok Büyük", "En fazla 8 MB dosya yükleyebilirsin.");
         return;
       }
 
@@ -1155,9 +1161,14 @@ const [selectedAttachments, setSelectedAttachments] = useState<
         encoding: FileSystem.EncodingType.Base64,
       });
 
+      if (base64.length > MAX_ATTACHMENT_BASE64) {
+        Alert.alert("Dosya çok büyük", "En fazla 8 MB yükleyebilirsin.");
+        return;
+      }
+      const isPdf = document.mimeType === "application/pdf" || /\.pdf$/i.test(document.name);
       setSelectedAttachments([
         {
-          kind: document.mimeType === "application/pdf" ? "pdf" : "image",
+          kind: isPdf ? "pdf" : "image",
           uri: document.uri,
           mimeType: document.mimeType ?? "application/octet-stream",
           fileName: document.name,
@@ -1165,26 +1176,26 @@ const [selectedAttachments, setSelectedAttachments] = useState<
         },
       ]);
 
-      setInputText("Bu dosyadaki soruyu adÄ±m adÄ±m Ã§Ã¶z ve aÃ§Ä±kla.");
+      setInputText(isPdf ? "PDF sayfa 1 içindeki soruyu adım adım çöz." : "Bu görseldeki soruyu adım adım çöz.");
     }
   }, []);
 
   const handleAttachment = useCallback(() => {
-    Alert.alert("Soru YÃ¼kle", "YÃ¼kleme yÃ¶ntemini seÃ§.", [
+    Alert.alert("Soru Yükle", "Yükleme yöntemini seç.", [
       {
-        text: "Kamerayla Ã‡ek",
-        onPress: () => void openCamera(),
+        text: "Kamerayla Çek",
+        onPress: () => void openCamera().catch(() => Alert.alert("Dosya açılamadı", "Tekrar seçmeyi dene.")),
       },
       {
-        text: "Galeriden SeÃ§",
-        onPress: () => void openGallery(),
+        text: "Galeriden Seç",
+        onPress: () => void openGallery().catch(() => Alert.alert("Dosya açılamadı", "Tekrar seçmeyi dene.")),
       },
       {
-        text: "PDF veya Dosya SeÃ§",
-        onPress: () => void openDocument(),
+        text: "PDF veya Dosya Seç",
+        onPress: () => void openDocument().catch(() => Alert.alert("Dosya açılamadı", "Tekrar seçmeyi dene.")),
       },
       {
-        text: "Ä°ptal",
+        text: "İptal",
         style: "cancel",
       },
     ]);
@@ -1196,7 +1207,7 @@ const [selectedAttachments, setSelectedAttachments] = useState<
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      {/* â”€â”€ Header â”€â”€ */}
+      {/* ── Header ── */}
       <Animated.View
         entering={FadeIn.duration(300)}
         style={[
@@ -1242,45 +1253,34 @@ const [selectedAttachments, setSelectedAttachments] = useState<
         </View>
       </Animated.View>
 
-      {/* â”€â”€ Chat area + input â”€â”€ */}
+      {/* ── Chat area + input ── */}
       <KeyboardAvoidingView
         style={styles.flex}
         behavior="translate-with-padding"
         keyboardVerticalOffset={0}
       >
         {/* Messages */}
-        <ScrollView
+        <FlatList
           ref={scrollRef}
+          data={messages}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => item.role === "user" ? (
+            <UserBubble message={item} colors={colors} />
+          ) : (
+            <AIBubble message={item} colors={colors} onRetry={handleRetry} />
+          )}
+          ListEmptyComponent={<EmptyState colors={colors} onSuggestion={handleSuggestion} />}
+          ListFooterComponent={isLoading ? <TypingIndicator colors={colors} /> : null}
           style={styles.flex}
           contentContainerStyle={styles.messagesList}
           keyboardShouldPersistTaps="handled"
-          onContentSizeChange={() =>
-            scrollRef.current?.scrollToEnd({ animated: true })
-          }
+          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
+          initialNumToRender={8}
+          windowSize={7}
           showsVerticalScrollIndicator={false}
-        >
-          {messages.length === 0 ? (
-            <EmptyState colors={colors} onSuggestion={handleSuggestion} />
-          ) : (
-            <>
-              {messages.map((msg) =>
-                msg.role === "user" ? (
-                  <UserBubble key={msg.id} message={msg} colors={colors} />
-                ) : (
-                  <AIBubble
-                    key={msg.id}
-                    message={msg}
-                    colors={colors}
-                    onRetry={handleRetry}
-                  />
-                )
-              )}
-              {isLoading && <TypingIndicator colors={colors} />}
-            </>
-          )}
-        </ScrollView>
+        />
 
-        {/* â”€â”€ Input bar â”€â”€ */}
+        {/* ── Input bar ── */}
         <View
           style={[
             styles.inputBar,
@@ -1418,9 +1418,10 @@ const [selectedAttachments, setSelectedAttachments] = useState<
   );
 }
 
-// â”€â”€â”€ Screen â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function AITeacherScreen() {
+  if (!AI_FEATURES_ENABLED) return <Redirect href="/" />;
   return (
     <PremiumGate featureId={PremiumFeature.AI_TEACHER}>
       <AITeacherContent />
@@ -1428,7 +1429,7 @@ export default function AITeacherScreen() {
   );
 }
 
-// â”€â”€â”€ Styles â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
   root: { flex: 1 },

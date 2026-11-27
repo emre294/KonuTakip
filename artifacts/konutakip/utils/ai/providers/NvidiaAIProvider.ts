@@ -1,3 +1,5 @@
+import { BACKEND_URL } from "@/constants/backend";
+import { getPurchaseAuthorization } from "@/utils/billing/verification/PurchaseVerifier";
 import type { IAIProvider } from "../AIProvider";
 import { AIError } from "../AIError";
 import { LocalMockAIProvider } from "./LocalMockAIProvider";
@@ -48,7 +50,7 @@ interface NvidiaAIProviderOptions {
   baseUrl?: string;
 }
 
-const DEFAULT_BACKEND_URL = "https://konutakip-backend.onrender.com";
+const DEFAULT_BACKEND_URL = BACKEND_URL;
 
 const CONTENT_FIELDS = [
   "summary",
@@ -128,6 +130,8 @@ export class NvidiaAIProvider implements IAIProvider {
     request: BaseAIRequest
   ): Promise<{ answer: string; durationMs: number }> {
     const startedAt = Date.now();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 115_000);
 
     try {
       const response = await fetch(
@@ -136,9 +140,11 @@ export class NvidiaAIProvider implements IAIProvider {
           method: "POST",
           headers: {
             Accept: "application/json",
+            ...getPurchaseAuthorization(),
             "Content-Type": "application/json",
           },
           body: JSON.stringify(request),
+          signal: controller.signal,
         }
       );
 
@@ -151,7 +157,7 @@ export class NvidiaAIProvider implements IAIProvider {
       }
 
       if (response.status === 401 || response.status === 403) {
-        throw AIError.authError(this.kind);
+        throw new AIError("Premium aboneliğini Google Play üzerinden doğrula.", "AUTH_ERROR");
       }
 
       if (response.status === 429) {
@@ -166,7 +172,9 @@ export class NvidiaAIProvider implements IAIProvider {
               ? payload.message
               : `HTTP ${response.status}`;
 
-        throw AIError.networkError(detail);
+        if (response.status === 504) throw new AIError(detail, "TIMEOUT");
+        if (response.status === 422 || response.status === 413) throw new AIError(detail, "FILE_ERROR");
+        throw new AIError(detail, response.status < 500 ? "INVALID_REQUEST" : "NETWORK_ERROR");
       }
 
       // Prefer `content` (v2 backend), fall back to `answer` (legacy).
@@ -196,6 +204,8 @@ export class NvidiaAIProvider implements IAIProvider {
         error instanceof Error ? error.message : String(error);
 
       throw AIError.networkError(detail);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
