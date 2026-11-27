@@ -150,6 +150,9 @@ overrides:
   '@esbuild-kit/esm-loader': npm:tsx@^4.21.0
   esbuild: 0.27.3
 
+patchedDependencies:
+  react-native-google-mobile-ads@17.4.0: ea4fa3d432041758a2b2924df00abb3169dcecf84c497680046ca7708408b817
+
 importers:
 
   .:
@@ -247,7 +250,7 @@ importers:
         version: 19.1.0
       react-native-google-mobile-ads:
         specifier: ^17.4.0
-        version: 17.4.0(expo@54.0.38)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+        version: 17.4.0(patch_hash=ea4fa3d432041758a2b2924df00abb3169dcecf84c497680046ca7708408b817)(expo@54.0.38)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
       react-native-iap:
         specifier: ^15.5.2
         version: 15.5.2(react-native-nitro-modules@0.36.1(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
@@ -11374,7 +11377,7 @@ snapshots:
       react: 19.1.0
       react-native: 0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0)
 
-  react-native-google-mobile-ads@17.4.0(expo@54.0.38)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0):
+  react-native-google-mobile-ads@17.4.0(patch_hash=ea4fa3d432041758a2b2924df00abb3169dcecf84c497680046ca7708408b817)(expo@54.0.38)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0):
     dependencies:
       '@iabtcf/core': 1.5.6
       react: 19.1.0
