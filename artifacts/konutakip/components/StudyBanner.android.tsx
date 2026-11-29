@@ -31,7 +31,7 @@ function initializeAds() {
   return initialization;
 }
 
-export function StudyBanner({ placement }: { placement: BannerPlacement }) {
+export function StudyBanner({ placement, visible = true }: { placement: BannerPlacement; visible?: boolean }) {
   const [focused, setFocused] = useState(false);
   useFocusEffect(useCallback(() => {
     setFocused(true);
@@ -49,22 +49,35 @@ export function StudyBanner({ placement }: { placement: BannerPlacement }) {
     setForeground(AppState.currentState === "active");
     return () => subscription.remove();
   }, []);
-  const enabled = focused && foreground && width >= 150 && adFree === false && Constants.executionEnvironment !== "storeClient"
+  const enabled = visible && focused && foreground && width >= 150 && adFree === false && Constants.executionEnvironment !== "storeClient"
     && (SHOW_TEST_ADS || Boolean(liveUnitId));
 
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    void initializeAds().then((value) => { if (active) setAds(value); });
+    console.info("[KonuTakipAds]", placement, "INITIALIZING");
+    void initializeAds().then((value) => {
+      if (active) {
+        setAds(value);
+        console.info("[KonuTakipAds]", placement, value ? "READY" : "NOT_READY");
+      }
+    });
     return () => { active = false; };
-  }, [enabled]);
+  }, [enabled, placement]);
 
   if (!enabled || !ads) return null;
   const unitId = SHOW_TEST_ADS ? ads.TestIds.BANNER : liveUnitId;
   if (!unitId) return null;
   return (
     <View style={{ alignItems: "center", marginVertical: 16 }}>
-      <ads.BannerAd key={unitId} unitId={unitId} size={ads.BannerAdSize.INLINE_ADAPTIVE_BANNER} width={width} maxHeight={90} requestOptions={requestOptions} />
+      <ads.BannerAd key={`${placement}:${unitId}`} unitId={unitId} size={ads.BannerAdSize.INLINE_ADAPTIVE_BANNER} width={width} maxHeight={90} requestOptions={requestOptions}
+        onAdLoaded={(dimensions) => {
+          console.info("[KonuTakipAds]", placement, "LOADED", dimensions.width, dimensions.height);
+        }}
+        onAdFailedToLoad={(error) => {
+          console.warn("[KonuTakipAds]", placement, "FAILED", error.code ?? "unknown");
+        }}
+      />
     </View>
   );
 }

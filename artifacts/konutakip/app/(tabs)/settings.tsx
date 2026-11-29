@@ -1,10 +1,12 @@
+import { BACKEND_URL } from "@/constants/backend";
+import { AD_FREE_BILLING_MODE } from "@/utils/billing/config";
 import { AD_FREE_PRODUCT_ID, HAS_ANDROID_BANNERS, SHOW_TEST_ADS } from "@/constants/ads";
 import { useBilling } from "@/contexts/BillingContext";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
-import React, { useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import React, { useCallback, useState } from "react";
 import {
   Linking,
   Platform,
@@ -101,9 +103,39 @@ export default function SettingsScreen() {
   const { isPremium } = usePremium();
   const { premiumGold, setPremiumGold } = useTheme();
   const [manageError, setManageError] = useState(false);
+  const [checkoutReady, setCheckoutReady] = useState<boolean | null>(null);
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== "android" || adFree || !adFreePrice) return;
+    if (AD_FREE_BILLING_MODE === "local") {
+      setCheckoutReady(isConnected && !!adFreePrice);
+      return;
+    }
+    const controller = new AbortController();
+    setCheckoutReady(null);
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    let active = true;
+    fetch(`${BACKEND_URL}/api/billing/ad-free/status`, { signal: controller.signal })
+      .then(async (response) => response.ok && (await response.json()).available === true)
+      .then((ready) => { if (active) setCheckoutReady(ready); })
+      .catch(() => { if (active) setCheckoutReady(false); })
+      .finally(() => clearTimeout(timeout));
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [adFree, adFreePrice, isConnected]));
+  const canCheckout = !isLoading && isConnected && adFree === false && !!adFreePrice && checkoutReady === true;
   const subscription = adFreeEntitlement?.kind === "subscription" ? adFreeEntitlement : null;
   const expiry = subscription ? new Date(subscription.expiresAt).toLocaleDateString("tr-TR") : null;
-  const subscriptionStatus = subscription?.state === "IN_GRACE_PERIOD"
+  const localSubscription = adFreeEntitlement?.kind === "localSubscription"
+    ? adFreeEntitlement : null;
+
+  const subscriptionStatus = localSubscription
+    ? localSubscription.autoRenewing
+      ? "Aktif - otomatik yenileme açık"
+      : "Aktif - otomatik yenileme kapalı"
+    : subscription?.state === "IN_GRACE_PERIOD"
     ? "Ödeme düzeltme süresinde · reklamsız erişim etkin"
     : subscription?.autoRenewing
       ? `Aktif · sonraki yenileme ${expiry}`
@@ -160,9 +192,33 @@ export default function SettingsScreen() {
                   onValueChange={setPremiumGold} trackColor={{ false: colors.border, true: colors.goldBorder }} />} />
             </>
           ) : (
-            <SettingRow icon="shield" label="KonuTakip Premium Reklamsız"
-              value={adFreePrice ? `${adFreePrice} / ay · Google Play’de iptal edilene kadar otomatik yenilenir` : undefined}
-              onPress={isLoading || !isConnected || !adFreePrice ? undefined : () => void purchaseAdFree()} colors={colors} />
+            <LinearGradient colors={colors.goldGradient} style={{ margin: 10, padding: 16, gap: 10, borderRadius: 18, borderWidth: 1, borderColor: colors.goldBorder }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <Feather name="shield" size={21} color={colors.gold} />
+                <Text accessibilityRole="header" style={{ flex: 1, color: colors.foreground, fontSize: 17, fontFamily: "Inter_700Bold" }}>KonuTakip Premium Reklamsız</Text>
+              </View>
+              <View style={{ gap: 10 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
+                  <Feather name="check-circle" size={18} color={colors.gold} />
+                  <Text style={{ flex: 1, color: colors.foreground, lineHeight: 21 }}>Altı reklam alanında reklamsız kullanım</Text>
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
+                  <Feather name="star" size={18} color={colors.gold} />
+                  <Text style={{ flex: 1, color: colors.foreground, lineHeight: 21 }}>İsteğe bağlı Premium Gold teması</Text>
+                </View>
+              </View>
+              {adFreePrice ? (
+                <>
+                  <Text style={{ color: colors.gold, fontFamily: "Inter_700Bold", fontSize: 23 }}>{adFreePrice}<Text style={{ fontSize: 14 }}> / ay</Text></Text>
+                  <Text style={{ color: colors.mutedForeground, lineHeight: 20 }}>Aylık abonelik, Google Play’de iptal edilene kadar otomatik yenilenir.</Text>
+                  <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: !canCheckout }}
+                    disabled={!canCheckout} onPress={() => void purchaseAdFree()}
+                    style={{ alignItems: "center", padding: 13, borderRadius: 12, backgroundColor: "#F2D69B", opacity: canCheckout ? 1 : 0.55 }}>
+                    <Text style={{ color: "#172438", fontFamily: "Inter_700Bold" }}>{checkoutReady === false ? "Satın alma şu anda kullanılamıyor" : canCheckout ? "Google Play’de devam et" : "Satın alma kontrol ediliyor"}</Text>
+                  </TouchableOpacity>
+                </>
+              ) : <Text accessibilityLiveRegion="polite" style={{ color: colors.mutedForeground }}>{isLoading ? "Google Play fiyatı alınıyor…" : "Aylık plan şu anda Google Play’de görüntülenemiyor."}</Text>}
+            </LinearGradient>
           )}
           <SettingRow icon="external-link" label="Google Play’de aboneliği yönet veya iptal et"
             onPress={manageSubscription} colors={colors} />
@@ -353,5 +409,3 @@ const styles = StyleSheet.create({
   statValue: { fontSize: 22, fontFamily: "Inter_700Bold" },
   statLabel: { fontSize: 10, fontFamily: "Inter_500Medium" },
 });
-
-

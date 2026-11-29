@@ -123,6 +123,7 @@ export type PurchasePendingCallback = (purchase: BillingPurchase) => void;
 export type ConnectionChangeCallback = (isConnected: boolean) => void;
 
 export type AdFreeEntitlement = { kind: "subscription"; expiresAt: string; state: string; autoRenewing: boolean; startedAt: string | null }
+  | { kind: "localSubscription"; autoRenewing: boolean; startedAt: string | null }
   | { kind: "legacy" };
 
 export interface BillingCallbacks {

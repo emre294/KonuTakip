@@ -38,3 +38,16 @@ index e3a7c9145658e16572d77b289f875362335ddd04..6b5c84c3c0207fc5597cfb0538b4425b
        },
      )
    }
+diff --git a/android/src/classic/java/io/invertase/googlemobileads/ReactNativeGoogleMobileAdsBannerAdViewManager.java b/android/src/classic/java/io/invertase/googlemobileads/ReactNativeGoogleMobileAdsBannerAdViewManager.java
+--- a/android/src/classic/java/io/invertase/googlemobileads/ReactNativeGoogleMobileAdsBannerAdViewManager.java
++++ b/android/src/classic/java/io/invertase/googlemobileads/ReactNativeGoogleMobileAdsBannerAdViewManager.java
+@@ -468,7 +468,8 @@
+     }
+ 
+     ThemedReactContext themedReactContext = ((ThemedReactContext) reactViewGroup.getContext());
+-    EventDispatcher eventDispatcher = UIManagerHelper.getEventDispatcher(themedReactContext);
++    EventDispatcher eventDispatcher =
++        UIManagerHelper.getEventDispatcherForReactTag(themedReactContext, reactViewGroup.getId());
+     if (eventDispatcher != null) {
+       eventDispatcher.dispatchEvent(
+           new OnNativeEvent(

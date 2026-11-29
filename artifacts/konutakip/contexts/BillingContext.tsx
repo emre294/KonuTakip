@@ -36,10 +36,25 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
   const busy = useRef(false);
   const [adFreeEntitlement, setAdFreeEntitlement] = useState<AdFreeEntitlement | null>(null);
   const [adFreeChecked, setAdFreeChecked] = useState(false);
+  const [localVerifiedAt, setLocalVerifiedAt] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (localVerifiedAt === null) return;
+
+    const timer = setTimeout(() => {
+      setAdFreeEntitlement((current) =>
+        current?.kind === "localSubscription" ? null : current
+      );
+      setAdFreeChecked(false);
+      setCelebrateAdFree(false);
+    }, Math.max(0, localVerifiedAt + 5 * 60_000 - Date.now()));
+
+    return () => clearTimeout(timer);
+  }, [localVerifiedAt]);
   const [celebrateAdFree, setCelebrateAdFree] = useState(false);
   const dismissAdFreeCelebration = useCallback(() => setCelebrateAdFree(false), []);
   const adFree = adFreeEntitlement
-    ? adFreeEntitlement.kind === "legacy" || Date.parse(adFreeEntitlement.expiresAt) > Date.now()
+    ? adFreeEntitlement.kind === "legacy" || adFreeEntitlement.kind === "localSubscription" || Date.parse(adFreeEntitlement.expiresAt) > Date.now()
     : adFreeChecked ? false : null;
   const [adFreePrice, setAdFreePrice] = useState<string | null>(null);
 
@@ -83,6 +98,9 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
       onAdFreeChange: (entitlement, newPurchase) => {
         if (!mounted) return;
         setAdFreeEntitlement(entitlement);
+        setLocalVerifiedAt(
+          entitlement?.kind === "localSubscription" ? Date.now() : null
+        );
         setAdFreeChecked(true);
         if (newPurchase) setCelebrateAdFree(true);
         if (!entitlement) setCelebrateAdFree(false);

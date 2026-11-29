@@ -1,6 +1,8 @@
 import { BACKEND_URL } from "@/constants/backend";
 import { AD_FREE_BASE_PLAN_ID, AD_FREE_PRODUCT_ID, LEGACY_AD_FREE_PRODUCT_ID } from "@/constants/ads";
 import { verifyAdFreePurchase } from "./verification/PurchaseVerifier";
+import { verifyLocalAdFreePurchase } from "./verification/LocalPurchaseVerifier";
+import { AD_FREE_BILLING_MODE } from "./config";
 /**
  * GooglePlayBillingProvider — production Google Play Billing implementation.
  *
@@ -386,9 +388,15 @@ export class GooglePlayBillingProvider implements IBillingService {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
-      const response = await fetch(`${BACKEND_URL}/api/billing/ad-free/status`, { signal: controller.signal });
-      if (!price || !offerToken || !response.ok || (await response.json()).available !== true) {
-        throw new Error("Abonelik doğrulaması şu anda kullanılamıyor.");
+      if (!this._connected || !price || !offerToken) {
+        throw new Error("Google Play abonelik planı şu anda kullanılamıyor.");
+      }
+
+      if (AD_FREE_BILLING_MODE === "server") {
+        const response = await fetch(`${BACKEND_URL}/api/billing/ad-free/status`, { signal: controller.signal });
+        if (!response.ok || (await response.json()).available !== true) {
+          throw new Error("Abonelik doğrulaması şu anda kullanılamıyor.");
+        }
       }
       this.adFreeCheckoutStartedAt = Date.now();
       await requestPurchase({
@@ -435,8 +443,10 @@ export class GooglePlayBillingProvider implements IBillingService {
     let pending = this.adFreeValidation.get(token);
     if (!pending) {
       pending = (async () => {
-        const entitlement = await verifyAdFreePurchase(token, purchase.productId === LEGACY_AD_FREE_PRODUCT_ID);
-        if (entitlement && purchase.productId === LEGACY_AD_FREE_PRODUCT_ID && !mapped.isAcknowledged) {
+        const entitlement = AD_FREE_BILLING_MODE === "local"
+          ? await verifyLocalAdFreePurchase(purchase)
+          : await verifyAdFreePurchase(token, purchase.productId === LEGACY_AD_FREE_PRODUCT_ID);
+        if (entitlement && (AD_FREE_BILLING_MODE === "local" || purchase.productId === LEGACY_AD_FREE_PRODUCT_ID) && !mapped.isAcknowledged) {
           await finishTransaction({ purchase, isConsumable: false });
         }
         return entitlement;
@@ -606,7 +616,7 @@ export class GooglePlayBillingProvider implements IBillingService {
           if (isAdFree) {
             const entitlement = await this.processAdFree(purchase);
             if (!entitlement) throw new Error("Reklamsız satın alma doğrulanamadı.");
-            const newPurchase = entitlement.kind === "subscription" && checkoutStartedAt !== null
+            const newPurchase = (entitlement.kind === "subscription" || entitlement.kind === "localSubscription") && checkoutStartedAt !== null
               && Date.parse(entitlement.startedAt ?? "") >= checkoutStartedAt - 60_000
               && Date.now() - checkoutStartedAt < 15 * 60_000;
             this.adFreeUpdateVersion += 1;

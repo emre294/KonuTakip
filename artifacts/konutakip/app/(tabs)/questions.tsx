@@ -14,7 +14,6 @@ import {
   Modal,
   Platform,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -158,7 +157,7 @@ function ImageViewerModal({ visible, images, initialIndex, onClose }: {
     []
   );
 
-  const topInset = insets.top + (Platform.OS === "android" ? (StatusBar.currentHeight ?? 0) : 0);
+  const topInset = insets.top;
 
   return (
     <Modal

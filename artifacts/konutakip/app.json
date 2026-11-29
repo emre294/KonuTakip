@@ -3,7 +3,7 @@
                  "name":  "KonuTakip",
                  "slug":  "konutakip",
                  "version":  "1.1.0",
-                 "orientation":  "portrait",
+                 "orientation":  "default",
                  "icon":  "./assets/images/icon.png",
                  "scheme":  "konutakip",
                  "userInterfaceStyle":  "automatic",
@@ -91,10 +91,6 @@
                                            "projectId":  "b88c1eb0-1328-4459-93e1-9d082110b225"
                                        }
                            },
-                 "owner":  "emre7272",
-                 "androidNavigationBar":  {
-                                              "backgroundColor":  "#0F172A",
-                                              "barStyle":  "light-content"
-                                          }
+                 "owner":  "emre7272"
              }
 }

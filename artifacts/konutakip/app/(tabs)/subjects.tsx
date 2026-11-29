@@ -2,7 +2,7 @@ import { StudyBanner } from "@/components/StudyBanner";
 import { LinearGradient } from "expo-linear-gradient";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import React, { useCallback, useMemo, useState, useEffect } from "react";
+import React, { useCallback, useMemo, useState, useEffect, useRef } from "react";
 import {
   Modal,
   Platform,
@@ -407,7 +407,35 @@ export default function SubjectsScreen() {
   const aytSubjects = useMemo(() => profile ? AYT_SUBJECTS_BY_FIELD[profile.studyField] ?? [] : [], [profile]);
   const fieldLabel = useMemo(() => profile ? FIELD_LABELS[profile.studyField] : "AYT", [profile]);
 
-  const [bannerPlacement, setBannerPlacement] = useState<"tyt" | "ayt">("tyt");
+  const bannerPositions = useRef<Record<string, number>>({});
+  const sectionPositions = useRef<Record<string, number>>({});
+  const viewport = useRef({ y: 0, height: 0 });
+  const [reachedBanners, setReachedBanners] = useState<Record<string, boolean>>({});
+
+  const checkBannerVisibility = useCallback(() => {
+    const { y, height } = viewport.current;
+    if (height <= 0) return;
+
+    setReachedBanners((previous) => {
+      const next = { ...previous };
+      let changed = false;
+
+      for (const key of ["TYT", "AYT"]) {
+        const sectionY = sectionPositions.current[key];
+        const bannerY = bannerPositions.current[key];
+        if (sectionY === undefined || bannerY === undefined) continue;
+
+        const position = sectionY + bannerY;
+        if (!next[key] && position >= y && position < y + height) {
+          next[key] = true;
+          changed = true;
+        }
+      }
+
+      return changed ? next : previous;
+    });
+  }, []);
+
   const [tytOpen, setTytOpen] = useState(true);
   const [aytOpen, setAytOpen] = useState(true);
   const tytProgress = useMemo(() => getSubjectsProgressUnits(TYT_SUBJECTS, topicCompletion, subtopicCompletion), [topicCompletion, subtopicCompletion]);
@@ -431,6 +459,16 @@ export default function SubjectsScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
         contentContainerStyle={{ paddingTop: topPad + 16, paddingBottom: botPad, paddingHorizontal: 20 }}
+        onLayout={(event) => {
+          viewport.current.height = event.nativeEvent.layout.height;
+          checkBannerVisibility();
+        }}
+        onScroll={(event) => {
+          viewport.current.y = event.nativeEvent.contentOffset.y;
+          viewport.current.height = event.nativeEvent.layoutMeasurement.height;
+          checkBannerVisibility();
+        }}
+        scrollEventThrottle={100}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -440,9 +478,11 @@ export default function SubjectsScreen() {
         </View>
 
         {sections.map((section) => (
-          <View key={section.key}>
+          <View key={section.key} onLayout={(event) => {
+            sectionPositions.current[section.key] = event.nativeEvent.layout.y;
+            checkBannerVisibility();
+          }}>
             <TouchableOpacity onPress={() => {
-              setBannerPlacement(section.key === "TYT" ? "tyt" : "ayt");
               section.setOpen(!section.open);
             }} accessibilityRole="button" accessibilityState={{ expanded: section.open }}>
               <LinearGradient colors={section.colors} style={[styles.examHeader, colors.premiumGold && { borderWidth: 1, borderColor: colors.goldBorder }, { marginTop: 12, flexDirection: "row", alignItems: "center" }]}>
@@ -463,9 +503,19 @@ export default function SubjectsScreen() {
                 ))}
               </View>
             )}
+            {section.open && !reminderModal && section.subjects.length > 0 && (
+              <View collapsable={false} onLayout={(event) => {
+                bannerPositions.current[section.key] = event.nativeEvent.layout.y;
+                checkBannerVisibility();
+              }}>
+                <StudyBanner
+                  placement={section.key === "TYT" ? "tyt" : "ayt"}
+                  visible={reachedBanners[section.key] === true}
+                />
+              </View>
+            )}
           </View>
         ))}
-        {!reminderModal && <StudyBanner placement={bannerPlacement} />}
       </ScrollView>
 
       {reminderModal && (
